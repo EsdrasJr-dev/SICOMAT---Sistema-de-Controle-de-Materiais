@@ -67,7 +67,8 @@
 
       <div id="painel">
         <p class="text-body-secondary">Painel de conferência do almoxarifado.</p>
-        <div class="row g-3 mb-4" id="inicio-resumo"></div>
+          <div id="inicio-alertas"></div>
+          <div class="row g-3 mb-4" id="inicio-resumo"></div>
         <div class="row g-2 mb-3">
           <div class="col-md-3">
             <select id="painel-visao" class="form-select">
@@ -93,6 +94,7 @@
             <option value="">Todos</option>
             <option value="disp">Com itens disponíveis</option>
             <option value="indisp">Sem itens disponíveis</option>
+            <option value="baixo">Estoque baixo</option>
           </select>
         </div>
       </div>
@@ -180,6 +182,7 @@
             <option value="extraviados">Itens extraviados</option>
             <option value="avariados">Itens avariados</option>
             <option value="estoque">Estoque por material</option>
+            <option value="baixo">Materiais com estoque baixo</option>
           </select>
         </div>
         <div class="col-md-4">

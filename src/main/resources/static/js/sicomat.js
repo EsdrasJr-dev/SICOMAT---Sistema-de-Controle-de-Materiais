@@ -136,6 +136,25 @@ document.addEventListener("DOMContentLoaded", function () {
     return d + "/" + m + "/" + a;
   }
 
+  // data e hora completas
+  function agoraISO() {
+    return new Date().toISOString();
+  }
+
+  // Mostra Registros antigos com a data
+  function formatarDataHora(iso) {
+    if (!iso) return "";
+    if (iso.indexOf("T") === -1) return formatarData(iso);
+    return new Date(iso).toLocaleString("pt-BR", {
+      day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+    });
+  }
+
+  // Nome de quem está usando o sistema agora
+  function nomeOperador() {
+    return usuarioLogado ? usuarioLogado.nome : "";
+  }
+
   function escapar(texto) {
     const div = document.createElement("div");
     div.textContent = texto;
@@ -146,6 +165,10 @@ document.addEventListener("DOMContentLoaded", function () {
     return escapar(String(texto)).replace(/"/g, "&quot;");
   }
 
+  function etiqueta(texto, cor) {
+    return '<span class="badge text-bg-' + cor + '">' + escapar(texto) + "</span>";
+  }
+
   // Tabela com colunas { titulo, valor(linha) } — os valores são escapados
   function montarTabela(tabela, colunas, linhas) {
     const cabecalho = "<thead><tr>" +
@@ -154,7 +177,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const corpo = linhas.length
       ? "<tbody>" + linhas.map(l =>
-          "<tr>" + colunas.map(c => "<td>" + escapar(String(c.valor(l))) + "</td>").join("") + "</tr>"
+          "<tr>" + colunas.map(c => "<td>" + (c.html ? c.valor(l) : escapar(String(c.valor(l)))) + "</td>").join("") + "</tr>"   // [ALT 2]
         ).join("") + "</tbody>"
       : '<tbody><tr><td colspan="' + colunas.length + '" class="text-center text-muted">Nenhum registro encontrado.</td></tr></tbody>';
 
@@ -233,6 +256,36 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
+  function resumoMaterial(m) {
+    const meus = itens.filter(i => i.codigo === m.codigo);
+    const disp = m.ativo ? meus.filter(i => i.ativo && !itemEmUso(i.patrimonio)).length : 0;
+    const emUso = meus.filter(i => itemEmUso(i.patrimonio)).length;
+    const minimo = Number(m.minimo) || 0;
+
+    return {
+      total: meus.length,
+      disp: disp,
+      emUso: emUso,
+      minimo: minimo,
+      // alerta: material ativo, com mínimo definido, e disponíveis no mínimo ou abaixo dele
+      baixo: !!m.ativo && minimo > 0 && disp <= minimo
+    };
+  }
+
+  function textoAlerta(r) {
+    return r.disp === 0 ? "Sem estoque" : "Estoque baixo";
+  }
+
+  function etiquetaAlerta(r) {
+    return etiqueta(textoAlerta(r), r.disp === 0 ? "danger" : "warning");
+  }
+
+  function materiaisComAlerta() {
+    return materiais
+      .map(m => ({ m: m, r: resumoMaterial(m) }))
+      .filter(x => x.r.baixo);
+  }
+
   function textoItens(emp) {
     return emp.itens.map(i => i.material + " (" + i.patrimonio + ")").join(", ");
   }
@@ -247,6 +300,11 @@ document.addEventListener("DOMContentLoaded", function () {
         if (i.situacao === situacao) {
           r.push({
             data: situacao === "Em uso" ? (e.dataConf || e.data) : (i.dataDev || e.data),
+            // data/hora e operador de cada registro
+            dataHora: situacao === "Em uso"
+              ? (e.dataHora || e.dataConf || e.data)
+              : (i.dataHoraDev || i.dataDev || e.data),
+            operador: situacao === "Em uso" ? (e.criadoPor || "—") : (i.devPor || "—"),
             recebedor: e.recebedorNome,
             recebMat: e.recebedor,
             equipe: e.equipe,
@@ -533,6 +591,7 @@ document.addEventListener("DOMContentLoaded", function () {
   const painelRecebedor = document.getElementById("painel-recebedor");
   const tabelaInicio = document.getElementById("tabela-inicio");
   const inicioResumo = document.getElementById("inicio-resumo");
+  const inicioAlertas = document.getElementById("inicio-alertas");
 
   function cartao(titulo, valor) {
     return '<div class="col-6 col-md-3"><div class="card"><div class="card-body">' +
@@ -543,12 +602,27 @@ document.addEventListener("DOMContentLoaded", function () {
   function mostrarInicio() {
     if (!tabelaInicio) return;
 
+    // início — aviso de estoque baixo
+    const alertas = materiaisComAlerta();
+    if (alertas.length > 0) {
+      let aviso = '<div class="alert alert-warning"><strong>Atenção: estoque baixo</strong><ul class="mb-0">';
+      alertas.forEach(x => {
+        aviso += "<li>" + escapar(x.m.nome) + " – " + x.r.disp + " disponível(is), mínimo " + x.r.minimo +
+          " (" + escapar(textoAlerta(x.r)) + ")</li>";
+      });
+      aviso += "</ul></div>";
+      inicioAlertas.innerHTML = aviso;
+    } else {
+      inicioAlertas.innerHTML = "";
+    }
+
     // Cartões de resumo
     inicioResumo.innerHTML =
       cartao("Itens em empenho aberto", listarItens("Em uso").length) +
       cartao("Itens disponíveis", itensDisponiveis().length) +
       cartao("Itens avariados", listarItens("Avariado").length) +
-      cartao("Itens extraviados", listarItens("Extraviado").length);
+      cartao("Itens extraviados", listarItens("Extraviado").length) +
+      cartao("Materiais com estoque baixo", alertas.length);
 
     // Filtros
     preencherSelect(painelEquipe, "Todas as equipes",
@@ -566,12 +640,13 @@ document.addEventListener("DOMContentLoaded", function () {
     );
 
     montarTabela(tabelaInicio, [
-      { titulo: "Data",       valor: l => formatarData(l.data) },
-      { titulo: "Empenho",    valor: l => "Nº " + l.empenho },
-      { titulo: "Recebedor",  valor: l => l.recebedor },
-      { titulo: "Equipe",     valor: l => l.equipe },
-      { titulo: "Material",   valor: l => l.material },
-      { titulo: "Patrimônio", valor: l => l.patrimonio }
+      { titulo: "Data/Hora",   valor: l => formatarDataHora(l.dataHora) },
+      { titulo: "Empenho",     valor: l => "Nº " + l.empenho },
+      { titulo: "Recebedor",   valor: l => l.recebedor },
+      { titulo: "Equipe",      valor: l => l.equipe },
+      { titulo: "Material",    valor: l => l.material },
+      { titulo: "Patrimônio",  valor: l => l.patrimonio },
+      { titulo: "Operador",    valor: l => l.operador }            
     ], linhas);
   }
 
@@ -731,12 +806,13 @@ document.addEventListener("DOMContentLoaded", function () {
     const novo = {
       id: proximoId(),
       data: hojeISO(),
+      dataHora: agoraISO(),       
       dataConf: hojeISO(),
       recebedor: func.matricula,
       recebedorNome: func.nome,
       equipe: equipe,
       status: "Confirmado",
-      criadoPor: usuarioLogado ? usuarioLogado.nome : "",
+      criadoPor: nomeOperador(),
       itens: rascunho.map(p => {
         const it = acharItem(p);
         return { patrimonio: p, codigo: it.codigo, material: nomeDoMaterial(it.codigo), situacao: "Em uso", dataDev: "" };
@@ -846,25 +922,29 @@ document.addEventListener("DOMContentLoaded", function () {
   const histRecebedor = document.getElementById("hist-recebedor");
   const tabelaHistorico = document.getElementById("tabela-historico");
 
-  function eventosHistorico() {
+    function eventosHistorico() {
     const ev = [];
     empenhos.forEach(e => {
       ev.push({
         data: e.data, tipo: "Empenho", itens: textoItens(e), equipe: e.equipe,
-        recebedor: e.recebedorNome, recebMat: e.recebedor, status: e.status
+        recebedor: e.recebedorNome, recebMat: e.recebedor, status: e.status,
+        dataHora: e.dataHora || e.data,           
+        operador: e.criadoPor || "—"             
       });
       e.itens.forEach(i => {
         if (i.dataDev && ["Devolvido", "Avariado", "Extraviado"].includes(i.situacao)) {
           ev.push({
             data: i.dataDev, tipo: "Devolução", itens: i.material + " (" + i.patrimonio + ")",
             equipe: e.equipe, recebedor: e.recebedorNome, recebMat: e.recebedor,
-            status: i.situacao === "Devolvido" ? "Bom estado" : i.situacao
+            status: i.situacao === "Devolvido" ? "Bom estado" : i.situacao,
+            dataHora: i.dataHoraDev || i.dataDev, 
+            operador: i.devPor || "—"              
           });
         }
       });
     });
-    // mais recentes primeiro
-    return ev.reverse().sort((a, b) => b.data.localeCompare(a.data));
+    // mais recentes primeiro 
+    return ev.reverse().sort((a, b) => b.dataHora.localeCompare(a.dataHora));
   }
 
   function renderizarHistorico() {
@@ -905,9 +985,9 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!linha) return;
 
       const celulas = linha.querySelectorAll("td");
-      if (celulas.length < 6) return;
+      if (celulas.length < 7) return;
 
-      const rotulos = ["Data", "Tipo", "Itens", "Equipe", "Recebedor", "Situação"];
+      const rotulos = ["Data/Hora", "Tipo", "Itens", "Equipe", "Recebedor", "Operador", "Situação"];
       let html = '<dl class="row mb-0">';
       for (let i = 0; i < rotulos.length; i++) {
         html += '<dt class="col-4">' + rotulos[i] + '</dt><dd class="col-8">' +
@@ -930,12 +1010,13 @@ document.addEventListener("DOMContentLoaded", function () {
   const botaoImprimir = document.querySelector("[data-action='imprimir']");
 
   const colunasItens = [
-    { titulo: "Data",       valor: l => formatarData(l.data) },
-    { titulo: "Empenho",    valor: l => "Nº " + l.empenho },
-    { titulo: "Recebedor",  valor: l => l.recebedor },
-    { titulo: "Equipe",     valor: l => l.equipe },
-    { titulo: "Material",   valor: l => l.material },
-    { titulo: "Patrimônio", valor: l => l.patrimonio }
+    { titulo: "Data/Hora",   valor: l => formatarDataHora(l.dataHora) },
+    { titulo: "Empenho",     valor: l => "Nº " + l.empenho },
+    { titulo: "Recebedor",   valor: l => l.recebedor },
+    { titulo: "Equipe",      valor: l => l.equipe },
+    { titulo: "Material",    valor: l => l.material },
+    { titulo: "Patrimônio",  valor: l => l.patrimonio },
+    { titulo: "Operador",    valor: l => l.operador }                
   ];
 
   function contarOcorrencias(codigo, situacao) {
@@ -1010,19 +1091,23 @@ document.addEventListener("DOMContentLoaded", function () {
     const linhas = [];
     for (let i = 0; i < materiais.length; i++) {
       const m = materiais[i];
-      const situacao = m.ativo ? "Ativo" : "Inativo";
+      const r = resumoMaterial(m); 
+      const situacao = (m.ativo ? "Ativo" : "Inativo") + (r.baixo ? " " + etiquetaAlerta(r) : ""); 
       const textoInativar = m.ativo ? "Inativar" : "Reativar";
 
       linhas.push([
         escapar(m.codigo),
         escapar(m.nome),
         escapar(m.secao),
+        r.disp + " / " + r.total,  
+        r.minimo,                   
         situacao,
         botaoAcao("Editar", "btn-outline-primary", "editar-material", m.codigo) +
         botaoAcao(textoInativar, "btn-outline-secondary", "ativar-material", m.codigo)
       ]);
     }
-    montarTabelaGerenciar(tabelaGerMateriais, ["Código", "Material", "Seção", "Situação", "Ações"], linhas);
+    montarTabelaGerenciar(tabelaGerMateriais,
+      ["Código", "Material", "Seção", "Disp. / Total", "Mínimo", "Situação", "Ações"], linhas); 
   }
 
   function salvarMaterial() {
@@ -1231,7 +1316,7 @@ document.addEventListener("DOMContentLoaded", function () {
           escapar(e.equipe),
           escapar(i.material),
           escapar(i.patrimonio),
-          escapar(formatarData(e.dataConf || e.data)),
+          escapar(formatarDataHora(e.dataHora || e.dataConf || e.data)),
           botaoAcao("Marcar extraviado", "btn-outline-danger", "marcar-extraviado", e.id + "|" + i.patrimonio)
         ]);
       });
