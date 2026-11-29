@@ -155,6 +155,11 @@ document.addEventListener("DOMContentLoaded", function () {
     return usuarioLogado ? usuarioLogado.nome : "";
   }
 
+  function dentroDoPeriodo(dataISO, de, ate) {
+    const d = String(dataISO || "");
+    return (de === "" || d >= de) && (ate === "" || d <= ate);
+  }
+
   function escapar(texto) {
     const div = document.createElement("div");
     div.textContent = texto;
@@ -248,12 +253,55 @@ document.addEventListener("DOMContentLoaded", function () {
     );
   }
 
+  // situação real de um item
+  function situacaoDoItem(it) {
+    if (itemEmUso(it.patrimonio)) return "Em empenho";
+    if (it.ativo) return "Disponível";
+    if (it.motivo === "Inativo") return "Inativo";
+    if (it.motivo === "Avariado" || it.motivo === "Extraviado") return it.motivo;
+
+    // dados antigos: procura nos empenhos o que aconteceu com o item
+    for (let a = 0; a < empenhos.length; a++) {
+      for (let b = 0; b < empenhos[a].itens.length; b++) {
+        const x = empenhos[a].itens[b];
+        if (x.patrimonio === it.patrimonio && (x.situacao === "Avariado" || x.situacao === "Extraviado")) {
+          return x.situacao;
+        }
+      }
+    }
+    return "Inativo";
+  }
+
+  function corDaSituacao(situacao) {
+    const cores = {
+      "Disponível": "success",
+      "Em empenho": "primary",
+      "Avariado": "warning",
+      "Extraviado": "danger",
+      "Inativo": "secondary"
+    };
+    return cores[situacao] || "secondary";
+  }
+
   // Itens que podem ser empenhados agora
   function itensDisponiveis() {
     return itens.filter(it => {
       const m = acharMaterial(it.codigo);
       return it.ativo && m && m.ativo && !itemEmUso(it.patrimonio);
     });
+  }
+
+  function empenhoDoItem(patrimonio) {
+    return empenhos.find(e =>
+      e.status === "Confirmado" &&
+      e.itens.some(i => i.patrimonio === patrimonio && i.situacao === "Em uso")
+    ) || null;
+  }
+
+  function comQuem(patrimonio) {
+    const e = empenhoDoItem(patrimonio);
+    if (!e) return "—";
+    return e.recebedorNome + " (" + e.equipe + ") desde " + formatarDataHora(e.dataHora || e.dataConf || e.data);
   }
 
   function resumoMaterial(m) {
@@ -325,15 +373,20 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-  // Registra o resultado de um item
+    // Registra o resultado de um item (devolvido, avariado ou extraviado)
   function resolverItem(emp, patrimonio, situacao) {
     const it = emp.itens.find(i => i.patrimonio === patrimonio);
     if (!it) return;
     it.situacao = situacao;
     it.dataDev = hojeISO();
+    it.dataHoraDev = agoraISO();   
+    it.devPor = nomeOperador();      
     if (situacao !== "Devolvido") {
       const cadastro = acharItem(patrimonio);
-      if (cadastro) cadastro.ativo = false;   // avariado/extraviado fica inativo
+      if (cadastro) {
+        cadastro.ativo = false;    
+        cadastro.motivo = situacao; 
+      }
     }
     encerrarSeCompleto(emp);
   }
@@ -659,8 +712,10 @@ document.addEventListener("DOMContentLoaded", function () {
   const buscaSecao = document.getElementById("busca-secao");
   const buscaStatus = document.getElementById("busca-status");
   const tabelaMateriais = document.getElementById("tabela-materiais");
+  const blocoBuscaItens = document.getElementById("bloco-busca-itens");    
+  const tabelaBuscaItens = document.getElementById("tabela-busca-itens");   
 
-  function mostrarConsultar() {
+    function mostrarConsultar() {
     if (!tabelaMateriais) return;
 
     const secoes = [...new Set(materiais.map(m => m.secao))].sort();
@@ -669,23 +724,28 @@ document.addEventListener("DOMContentLoaded", function () {
     const texto = buscaTexto.value.trim().toLowerCase();
     const secao = buscaSecao.value;
     const status = buscaStatus.value;
-    const disponiveis = itensDisponiveis();
 
     const linhas = materiais.map(m => {
-      const meus = itens.filter(i => i.codigo === m.codigo);
+      const r = resumoMaterial(m);  
       return {
         codigo: m.codigo,
         nome: m.nome,
         secao: m.secao,
         ativo: m.ativo,
-        total: meus.length,
-        disp: disponiveis.filter(i => i.codigo === m.codigo).length,
-        emUso: meus.filter(i => itemEmUso(i.patrimonio)).length
+        total: r.total,
+        disp: r.disp,
+        emUso: r.emUso,
+        minimo: r.minimo,            
+        baixo: r.baixo,              
+        r: r,                        
+        // patrimônios do material, para a busca achar o material pelo patrimônio
+        pats: itens.filter(i => i.codigo === m.codigo).map(i => i.patrimonio.toLowerCase())
       };
     }).filter(l =>
-      (texto === "" || l.nome.toLowerCase().includes(texto) || l.codigo.toLowerCase().includes(texto)) &&
+      (texto === "" || l.nome.toLowerCase().includes(texto) || l.codigo.toLowerCase().includes(texto) ||
+        l.pats.some(p => p.includes(texto))) &&                                                              
       (secao === "" || l.secao === secao) &&
-      (status === "" || (status === "disp" ? l.disp > 0 : l.disp === 0))
+      (status === "" || (status === "disp" ? l.disp > 0 : status === "indisp" ? l.disp === 0 : l.baixo))    
     );
 
     montarTabela(tabelaMateriais, [
@@ -695,10 +755,29 @@ document.addEventListener("DOMContentLoaded", function () {
       { titulo: "Total",        valor: l => l.total },
       { titulo: "Disponíveis",  valor: l => l.disp },
       { titulo: "Em empenho",   valor: l => l.emUso },
-      { titulo: "Situação",     valor: l => (l.ativo ? "Ativo" : "Inativo") }
+      { titulo: "Mínimo",       valor: l => l.minimo },  
+            { titulo: "Situação", html: true, valor: l => (l.ativo ? "Ativo" : "Inativo") + (l.baixo ? " " + etiquetaAlerta(l.r) : "") }
     ], linhas);
+
+    mostrarItensEncontrados(texto);
   }
 
+    // quando o texto bate com um patrimônio, mostra onde o item está
+  function mostrarItensEncontrados(texto) {
+    if (!blocoBuscaItens) return;
+
+    const achados = texto === "" ? [] : itens.filter(i => i.patrimonio.toLowerCase().includes(texto));
+    blocoBuscaItens.hidden = achados.length === 0;
+    if (achados.length === 0) return;
+
+    montarTabela(tabelaBuscaItens, [
+      { titulo: "Patrimônio", valor: i => i.patrimonio },
+      { titulo: "Material",   valor: i => nomeDoMaterial(i.codigo) },
+      { titulo: "Situação", html: true, valor: i => etiqueta(situacaoDoItem(i), corDaSituacao(situacaoDoItem(i))) },
+      { titulo: "Com quem",   valor: i => comQuem(i.patrimonio) }
+    ], achados.slice(0, 50));
+  }
+  
   if (buscaTexto) buscaTexto.addEventListener("input", mostrarConsultar);
   if (buscaSecao) buscaSecao.addEventListener("change", mostrarConsultar);
   if (buscaStatus) buscaStatus.addEventListener("change", mostrarConsultar);
@@ -1008,6 +1087,9 @@ document.addEventListener("DOMContentLoaded", function () {
   const tabelaRelatorio = document.getElementById("tabela-relatorio");
   const botaoGerar = document.querySelector("[data-action='gerar-relatorio']");
   const botaoImprimir = document.querySelector("[data-action='imprimir']");
+  const relDe = document.getElementById("rel-de");                
+  const relAte = document.getElementById("rel-ate");               
+  const relCabecalho = document.getElementById("rel-cabecalho");   
 
   const colunasItens = [
     { titulo: "Data/Hora",   valor: l => formatarDataHora(l.dataHora) },
@@ -1027,36 +1109,60 @@ document.addEventListener("DOMContentLoaded", function () {
     return n;
   }
 
-  function gerarRelatorio() {
+    function gerarRelatorio() {
     if (!tabelaRelatorio || !relTipo) return;
 
-    switch (relTipo.value) {
+    // período escolhido vale para os relatórios de itens
+    const de = relDe.value;
+    const ate = relAte.value;
+    const tipo = relTipo.value;
+    const comPeriodo = tipo !== "estoque" && tipo !== "baixo";
+    const noPeriodo = lista => lista.filter(l => dentroDoPeriodo(l.data, de, ate));
+
+    const titulos = {
+      abertos: "Empenhos em aberto",
+      extraviados: "Itens extraviados",
+      avariados: "Itens avariados",
+      estoque: "Estoque por material",
+      baixo: "Materiais com estoque baixo"
+    };
+
+    let textoPeriodo = "";
+    if (de !== "" || ate !== "") {
+      textoPeriodo = comPeriodo
+        ? "Período: " + (de ? formatarData(de) : "início") + " a " + (ate ? formatarData(ate) : "hoje") + " · "
+        : "(este relatório mostra a situação atual; o período não se aplica) · ";
+    }
+    relCabecalho.innerHTML = '<h3 class="h5 mb-1">' + escapar(titulos[tipo]) + "</h3>" +
+      '<p class="text-body-secondary small mb-0">' + escapar(textoPeriodo) +
+      "Gerado em " + escapar(formatarDataHora(agoraISO())) + " por " + escapar(nomeOperador()) + "</p>";
+  
+
+    switch (tipo) {
       case "abertos":
-        montarTabela(tabelaRelatorio, colunasItens, listarItens("Em uso"));
+        montarTabela(tabelaRelatorio, colunasItens, noPeriodo(listarItens("Em uso")));   
         break;
 
       case "extraviados":
-        montarTabela(tabelaRelatorio, colunasItens, listarItens("Extraviado"));
+        montarTabela(tabelaRelatorio, colunasItens, noPeriodo(listarItens("Extraviado")));  
         break;
 
       case "avariados":
-        montarTabela(tabelaRelatorio, colunasItens, listarItens("Avariado"));
+        montarTabela(tabelaRelatorio, colunasItens, noPeriodo(listarItens("Avariado")));   
         break;
 
       case "estoque": {
-        const disponiveis = itensDisponiveis();
         const linhas = materiais.map(m => {
-          const meus = itens.filter(i => i.codigo === m.codigo);
-          const disp = disponiveis.filter(i => i.codigo === m.codigo).length;
-          const emUso = meus.filter(i => itemEmUso(i.patrimonio)).length;
+          const r = resumoMaterial(m);  
           return {
             material: m.nome,
-            total: meus.length,
-            disp: disp,
-            emUso: emUso,
-            inativos: meus.length - disp - emUso,
+            total: r.total,
+            disp: r.disp,
+            emUso: r.emUso,
+            inativos: r.total - r.disp - r.emUso,
             avariados: contarOcorrencias(m.codigo, "Avariado"),
-            extraviados: contarOcorrencias(m.codigo, "Extraviado")
+            extraviados: contarOcorrencias(m.codigo, "Extraviado"),
+            r: r                       
           };
         });
         montarTabela(tabelaRelatorio, [
@@ -1066,10 +1172,28 @@ document.addEventListener("DOMContentLoaded", function () {
           { titulo: "Em empenho",   valor: x => x.emUso },
           { titulo: "Inativos",     valor: x => x.inativos },
           { titulo: "Avariados",    valor: x => x.avariados },
-          { titulo: "Extraviados",  valor: x => x.extraviados }
+          { titulo: "Extraviados",  valor: x => x.extraviados },
+          { titulo: "Mínimo",       valor: x => x.r.minimo },                                              
+          { titulo: "Alerta", html: true, valor: x => (x.r.baixo ? etiquetaAlerta(x.r) : "OK") }           
         ], linhas);
         break;
       }
+
+      // relatório só com os materiais em alerta
+      case "baixo": {
+        const linhas = materiaisComAlerta().map(x => ({
+          material: x.m.nome, secao: x.m.secao, disp: x.r.disp, minimo: x.r.minimo, r: x.r
+        }));
+        montarTabela(tabelaRelatorio, [
+          { titulo: "Material",     valor: x => x.material },
+          { titulo: "Seção",        valor: x => x.secao },
+          { titulo: "Disponíveis",  valor: x => x.disp },
+          { titulo: "Mínimo",       valor: x => x.minimo },
+          { titulo: "Alerta", html: true, valor: x => etiquetaAlerta(x.r) }
+        ], linhas);
+        break;
+      }
+
     }
   }
   if (botaoGerar) botaoGerar.addEventListener("click", gerarRelatorio);
@@ -1196,26 +1320,29 @@ document.addEventListener("DOMContentLoaded", function () {
     if (selecionado !== "") itemMaterial.value = selecionado;
   }
 
-  function mostrarItens() {
+    function mostrarItens() {
     if (!tabelaGerItens) return;
 
     const linhas = [];
     for (let i = 0; i < itens.length; i++) {
       const it = itens[i];
-      const emUso = itemEmUso(it.patrimonio);
-      const situacao = emUso ? "Em empenho" : (it.ativo ? "Disponível" : "Inativo");
-      const acao = emUso
-        ? '<span class="text-body-secondary small">—</span>'
-        : botaoAcao(it.ativo ? "Inativar" : "Liberar", "btn-outline-secondary", "ativar-item", it.patrimonio);
+      const situacao = situacaoDoItem(it);  
+      let acao;
+      if (situacao === "Em empenho") {
+        acao = '<span class="text-body-secondary small">—</span>';
+      } else {
+        acao = botaoAcao(it.ativo ? "Inativar" : "Liberar", "btn-outline-secondary", "ativar-item", it.patrimonio);
+      }
 
       linhas.push([
         escapar(it.patrimonio),
         escapar(nomeDoMaterial(it.codigo)),
-        situacao,
+        etiqueta(situacao, corDaSituacao(situacao)),   
+        escapar(comQuem(it.patrimonio)),               
         acao
       ]);
     }
-    montarTabelaGerenciar(tabelaGerItens, ["Patrimônio", "Material", "Situação", "Ações"], linhas);
+    montarTabelaGerenciar(tabelaGerItens, ["Patrimônio", "Material", "Situação", "Com quem", "Ações"], linhas); 
   }
 
   function salvarItem() {
@@ -1248,7 +1375,8 @@ document.addEventListener("DOMContentLoaded", function () {
       const it = acharItem(e.target.getAttribute("data-id"));
       if (!it) return;
 
-      it.ativo = !it.ativo;
+            it.ativo = !it.ativo;
+      it.motivo = it.ativo ? "" : "Inativo";
       atualizarTudo();
     });
   }
