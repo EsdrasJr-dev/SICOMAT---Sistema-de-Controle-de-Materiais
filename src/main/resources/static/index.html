@@ -177,6 +177,10 @@
         <div class="col-md-2"><button class="btn btn-outline-secondary w-100" data-action="limpar-historico">Limpar filtros</button></div>
       </div>
       <div class="table-responsive"><table class="table table-sm align-middle" id="tabela-historico"></table></div>
+      <div class="d-flex flex-wrap justify-content-between align-items-center">
+        <span id="hist-info" class="text-body-secondary small"></span>
+        <nav aria-label="Paginação do histórico"><ul class="pagination pagination-sm mb-0" id="hist-paginacao"></ul></nav>
+      </div>
     </section>
 
     <!-- RELATÓRIOS -->
@@ -189,7 +193,7 @@
             <option value="extraviados">Itens extraviados</option>
             <option value="avariados">Itens avariados</option>
             <option value="estoque">Estoque por material</option>
-            <!-- [ALT 2] relatório de estoque baixo -->
+            <!-- relatório de estoque baixo -->
             <option value="baixo">Materiais com estoque baixo</option>
           </select>
         </div>
@@ -216,12 +220,18 @@
 
       <!-- Aba materiais (cadastrar, editar, inativar) -->
       <div id="ger-materiais" class="aba">
-        <div class="row g-2 mb-3">
+      <!-- campo Estoque mínimo e botão Cancelar edição -->
+        <div class="row g-2 mb-2">
           <div class="col-md-2"><input id="mat-codigo" class="form-control" placeholder="Código"></div>
-          <div class="col-md-4"><input id="mat-nome" class="form-control" placeholder="Nome do material"></div>
+          <div class="col-md-3"><input id="mat-nome" class="form-control" placeholder="Nome do material"></div>
           <div class="col-md-3"><input id="mat-secao" class="form-control" placeholder="Seção (ex.: Comunicação)"></div>
-          <div class="col-md-3"><button class="btn btn-primary" data-action="salvar-material">Salvar material</button></div>
+          <div class="col-md-2"><input id="mat-minimo" type="number" min="0" step="1" class="form-control" placeholder="Estoque mínimo"></div>
+          <div class="col-md-2 d-grid gap-2">
+            <button class="btn btn-primary" id="mat-salvar" data-action="salvar-material">Salvar material</button>
+            <button class="btn btn-outline-secondary" id="mat-cancelar" data-action="cancelar-edicao-material" hidden>Cancelar edição</button>
+          </div>
         </div>
+        <p id="mat-modo" class="small text-info mb-1" hidden></p>
         <p id="mat-erro" class="text-danger small"></p>
         <p class="text-body-secondary small">Para editar, clique em Editar na tabela, mude os campos e salve de novo (o código não muda).</p>
         <div class="table-responsive"><table class="table table-sm align-middle" id="tabela-gerenciar-materiais"></table></div>

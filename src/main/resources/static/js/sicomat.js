@@ -182,7 +182,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const corpo = linhas.length
       ? "<tbody>" + linhas.map(l =>
-          "<tr>" + colunas.map(c => "<td>" + (c.html ? c.valor(l) : escapar(String(c.valor(l)))) + "</td>").join("") + "</tr>"   // [ALT 2]
+          "<tr>" + colunas.map(c => "<td>" + (c.html ? c.valor(l) : escapar(String(c.valor(l)))) + "</td>").join("") + "</tr>" 
         ).join("") + "</tbody>"
       : '<tbody><tr><td colspan="' + colunas.length + '" class="text-center text-muted">Nenhum registro encontrado.</td></tr></tbody>';
 
@@ -469,7 +469,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (nome === "inicio") mostrarInicio();
     if (nome === "consultar") mostrarConsultar();
     if (nome === "registrar") mostrarRegistrar();
-    if (nome === "historico") renderizarHistorico();
+    if (nome === "historico") { histPagina = 1; renderizarHistorico(); }
     if (nome === "gerenciar") atualizarGerenciar();
     if (nome === "usuarios") mostrarUsuarios();
     if (nome === "funcionarios") mostrarFuncionarios();
@@ -1000,6 +1000,14 @@ document.addEventListener("DOMContentLoaded", function () {
   const histTipo = document.getElementById("hist-tipo");
   const histRecebedor = document.getElementById("hist-recebedor");
   const tabelaHistorico = document.getElementById("tabela-historico");
+  const histDe = document.getElementById("hist-de");                  
+  const histAte = document.getElementById("hist-ate");                
+  const histPaginacao = document.getElementById("hist-paginacao");    
+  const histInfo = document.getElementById("hist-info");             
+  const botaoLimparHistorico = document.querySelector("[data-action='limpar-historico']");  
+
+  const HIST_POR_PAGINA = 10;   
+  let histPagina = 1;           
 
     function eventosHistorico() {
     const ev = [];
@@ -1026,7 +1034,7 @@ document.addEventListener("DOMContentLoaded", function () {
     return ev.reverse().sort((a, b) => b.dataHora.localeCompare(a.dataHora));
   }
 
-  function renderizarHistorico() {
+    function renderizarHistorico() {
     if (!tabelaHistorico) return;
 
     const todos = eventosHistorico();
@@ -1038,25 +1046,96 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const tipo = histTipo.value;
     const recebedor = histRecebedor.value;
+    const de = histDe.value;    
+    const ate = histAte.value;   
 
     const filtradas = todos.filter(ev =>
       (tipo === "" || ev.tipo === tipo) &&
-      (recebedor === "" || ev.recebMat === recebedor)
+      (recebedor === "" || ev.recebMat === recebedor) &&
+      dentroDoPeriodo(ev.data, de, ate)          
     );
 
+    // mostra só a página atual
+    const totalPaginas = Math.max(1, Math.ceil(filtradas.length / HIST_POR_PAGINA));
+    if (histPagina > totalPaginas) histPagina = totalPaginas;
+    if (histPagina < 1) histPagina = 1;
+    const inicio = (histPagina - 1) * HIST_POR_PAGINA;
+    const daPagina = filtradas.slice(inicio, inicio + HIST_POR_PAGINA);
+    
     montarTabela(tabelaHistorico, [
-      { titulo: "Data",      valor: ev => formatarData(ev.data) },
-      { titulo: "Tipo",      valor: ev => ev.tipo },
-      { titulo: "Itens",     valor: ev => ev.itens },
-      { titulo: "Equipe",    valor: ev => ev.equipe },
-      { titulo: "Recebedor", valor: ev => ev.recebedor },
-      { titulo: "Situação",  valor: ev => ev.status }
-    ], filtradas);
+      { titulo: "Data/Hora",  valor: ev => formatarDataHora(ev.dataHora) },   
+      { titulo: "Tipo",       valor: ev => ev.tipo },
+      { titulo: "Itens",      valor: ev => ev.itens },
+      { titulo: "Equipe",     valor: ev => ev.equipe },
+      { titulo: "Recebedor",  valor: ev => ev.recebedor },
+      { titulo: "Operador",   valor: ev => ev.operador },                     
+      { titulo: "Situação",   valor: ev => ev.status }
+    ], daPagina);   
+
+    desenharPaginacao(totalPaginas, filtradas.length, inicio, daPagina.length);   
   }
 
-  if (histTipo) histTipo.addEventListener("change", renderizarHistorico);
-  if (histRecebedor) histRecebedor.addEventListener("change", renderizarHistorico);
+    // botões Anterior / 1 2 3 / Próxima
+  function desenharPaginacao(totalPaginas, totalRegistros, inicio, naPagina) {
+    if (!histPaginacao) return;
 
+    if (totalRegistros === 0) {
+      histPaginacao.innerHTML = "";
+      histInfo.textContent = "";
+      return;
+    }
+
+    histInfo.textContent = "Mostrando " + (inicio + 1) + " a " + (inicio + naPagina) + " de " + totalRegistros + " registros";
+
+    // mostra no máximo 5 números de página, em volta da página atual
+    let primeira = Math.max(1, histPagina - 2);
+    let ultima = Math.min(totalPaginas, histPagina + 2);
+
+    let html = '<li class="page-item' + (histPagina === 1 ? " disabled" : "") + '">' +
+      '<button type="button" class="page-link" data-pag="' + (histPagina - 1) + '">Anterior</button></li>';
+
+    for (let p = primeira; p <= ultima; p++) {
+      html += '<li class="page-item' + (p === histPagina ? " active" : "") + '">' +
+        '<button type="button" class="page-link" data-pag="' + p + '">' + p + "</button></li>";
+    }
+
+    html += '<li class="page-item' + (histPagina === totalPaginas ? " disabled" : "") + '">' +
+      '<button type="button" class="page-link" data-pag="' + (histPagina + 1) + '">Próxima</button></li>';
+
+    histPaginacao.innerHTML = html;
+  }
+
+  if (histPaginacao) {
+    histPaginacao.addEventListener("click", function (e) {
+      const botao = e.target.closest("[data-pag]");
+      if (!botao) return;
+
+      histPagina = Number(botao.getAttribute("data-pag"));
+      renderizarHistorico();
+    });
+  }
+  
+    // Quando qualquer filtro muda, volta para a página 1
+  function aplicarFiltroHistorico() {
+    histPagina = 1;
+    renderizarHistorico();
+  }
+
+  [histTipo, histRecebedor, histDe, histAte].forEach(campo => {   
+    if (campo) campo.addEventListener("change", aplicarFiltroHistorico);
+  });
+
+  // botão Limpar filtros
+  if (botaoLimparHistorico) {
+    botaoLimparHistorico.addEventListener("click", function () {
+      histTipo.value = "";
+      histRecebedor.value = "";
+      histDe.value = "";
+      histAte.value = "";
+      aplicarFiltroHistorico();
+    });
+  }
+  
   // ao clicar numa linha do histórico, mostra os dados dela
   if (tabelaHistorico) {
     tabelaHistorico.addEventListener("click", function (e) {
@@ -1205,6 +1284,10 @@ document.addEventListener("DOMContentLoaded", function () {
   const matNome = document.getElementById("mat-nome");
   const matSecao = document.getElementById("mat-secao");
   const matErro = document.getElementById("mat-erro");
+  const matMinimo = document.getElementById("mat-minimo");                 
+  const matModo = document.getElementById("mat-modo");                     
+  const botaoSalvarMaterial = document.getElementById("mat-salvar");       
+  const botaoCancelarMaterial = document.getElementById("mat-cancelar");  
   const tabelaGerMateriais = document.getElementById("tabela-gerenciar-materiais");
 
   let codigoEmEdicao = "";
@@ -1234,7 +1317,39 @@ document.addEventListener("DOMContentLoaded", function () {
       ["Código", "Material", "Seção", "Disp. / Total", "Mínimo", "Situação", "Ações"], linhas); 
   }
 
-  function salvarMaterial() {
+    // volta o formulário ao estado de novo material
+  function limparFormularioMaterial() {
+    codigoEmEdicao = "";
+    matCodigo.value = "";
+    matCodigo.readOnly = false;
+    matNome.value = "";
+    matSecao.value = "";
+    matMinimo.value = "";                              
+    matErro.textContent = "";
+    matModo.hidden = true;
+    matModo.textContent = "";
+    botaoCancelarMaterial.hidden = true;
+    botaoSalvarMaterial.textContent = "Salvar material";
+  }
+
+  function iniciarEdicaoMaterial(m) {
+    codigoEmEdicao = m.codigo;
+    matCodigo.value = m.codigo;
+    matCodigo.readOnly = true;
+    matNome.value = m.nome;
+    matSecao.value = m.secao;
+    matMinimo.value = Number(m.minimo) || 0;         
+    matErro.textContent = "";
+    matModo.textContent = "Editando o material " + m.codigo + ". Salve para gravar ou cancele a edição.";
+    matModo.hidden = false;
+    botaoCancelarMaterial.hidden = false;
+    botaoSalvarMaterial.textContent = "Salvar alterações";
+    matNome.focus();
+  }
+
+  if (botaoCancelarMaterial) botaoCancelarMaterial.addEventListener("click", limparFormularioMaterial);
+  
+    function salvarMaterial() {
     matErro.textContent = "";
 
     const codigo = matCodigo.value.trim();
@@ -1245,26 +1360,30 @@ document.addEventListener("DOMContentLoaded", function () {
       matErro.textContent = "Preencha código, nome e seção.";
       return;
     }
+
+    // estoque mínimo vazio vale 0 = sem alerta
+    const minimo = matMinimo.value.trim() === "" ? 0 : Number(matMinimo.value);
+    if (!Number.isInteger(minimo) || minimo < 0) {
+      matErro.textContent = "O estoque mínimo deve ser um número inteiro maior ou igual a zero.";
+      return;
+    }
+    
     if (codigoEmEdicao !== "") {
       const m = acharMaterial(codigoEmEdicao);
       if (m) {
         m.nome = nome;
         m.secao = secao;
+        m.minimo = minimo;  
       }
     } else {
       if (acharMaterial(codigo)) {
         matErro.textContent = "Já existe um material com esse código.";
         return;
       }
-      materiais.push({ codigo: codigo, nome: nome, secao: secao, ativo: true });
+      materiais.push({ codigo: codigo, nome: nome, secao: secao, minimo: minimo, ativo: true });  
     }
 
-    codigoEmEdicao = "";
-    matCodigo.value = "";
-    matCodigo.readOnly = false;
-    matNome.value = "";
-    matSecao.value = "";
-
+    limparFormularioMaterial();   
     atualizarTudo();
   }
 
@@ -1277,14 +1396,8 @@ document.addEventListener("DOMContentLoaded", function () {
       const m = acharMaterial(codigo);
       if (!m) return;
 
-      if (acao === "editar-material") {
-        codigoEmEdicao = m.codigo;
-        matCodigo.value = m.codigo;
-        matCodigo.readOnly = true;
-        matNome.value = m.nome;
-        matSecao.value = m.secao;
-        matErro.textContent = "";
-        matNome.focus();
+            if (acao === "editar-material") {
+        iniciarEdicaoMaterial(m);  
       }
       if (acao === "ativar-material") {
         m.ativo = !m.ativo;

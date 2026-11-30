@@ -18,11 +18,13 @@ body {
     font-weight: 600;
 }
 @media print {
+    html {
+        color-scheme: light;
+    }
     nav,
     .btn,
     .nav-tabs,
-    select,
-    #rel-tipo {
+    select {
         display: none !important;
     }
     body {
