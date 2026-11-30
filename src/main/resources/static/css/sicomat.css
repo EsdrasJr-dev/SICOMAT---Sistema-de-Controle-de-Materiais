@@ -17,6 +17,361 @@ body {
 .nav-tabs .nav-link.active {
     font-weight: 600;
 }
+
+/* =====================================
+   PERSONALIZAÇÃO DA TELA DE LOGIN
+   ===================================== */
+
+/* Divide a tela em duas partes */
+.login-container {
+    display: flex;
+    min-height: 100vh;
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+
+/* Respeita a ocultação do login pelo JavaScript */
+.login-container[hidden] {
+    display: none;
+}
+
+/* Lado esquerdo */
+.login-apresentacao {
+    width: 50%;
+    background-color: #433878;
+    color: white;
+    padding: 60px;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.login-apresentacao h1 {
+    font-size: 42px;
+    font-weight: bold;
+}
+
+.login-apresentacao h2 {
+    font-size: 32px;
+    margin-top: 40px;
+    margin-bottom: 20px;
+}
+
+.login-apresentacao p {
+    font-size: 18px;
+    color: #e5e0f4;
+}
+
+/* Lado direito */
+.login-acesso {
+    width: 50%;
+    background-color: #f1eff9;
+    padding: 30px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Cartão de acesso */
+.login-card {
+    width: 100%;
+    max-width: 400px;
+    border-radius: 12px;
+    border: 1px solid #ded9eb;
+    color: #302b45;
+}
+
+.login-card .form-control {
+    padding: 10px;
+    border-radius: 6px;
+}
+
+/* Botão Entrar */
+.login-card .btn-primary {
+    background-color: #6554c0;
+    border-color: #6554c0;
+    padding: 10px;
+}
+
+.login-card .btn-primary:hover {
+    background-color: #433878;
+    border-color: #433878;
+}
+
+/* Adaptação para telas menores */
+@media (max-width: 768px) {
+    .login-container {
+        flex-direction: column;
+    }
+
+    .login-apresentacao,
+    .login-acesso {
+        width: 100%;
+        padding: 30px;
+    }
+
+    .login-acesso {
+        flex: 1;
+    }
+
+    .login-apresentacao h2 {
+        font-size: 24px;
+        margin-top: 20px;
+    }
+}
+
+/* Alinhamento do símbolo com o nome do sistema */
+.login-marca {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+/* Destaque do campo selecionado */
+.login-card .form-control:focus {
+    border-color: #6554c0;
+    box-shadow: 0 0 0 3px rgba(101, 84, 192, 0.15);
+}
+
+/* =====================================
+   PERSONALIZAÇÃO DO MENU E DO PAINEL
+   ===================================== */
+
+/* Fundo do sistema */
+body {
+    --bs-tertiary-bg-rgb: 241, 239, 249;
+    background-color: #f1eff9;
+    color: #302b45;
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+
+/* Barra de navegação */
+#app .navbar {
+    --bs-body-bg-rgb: 67, 56, 120;
+    background-color: #433878;
+    padding: 12px 16px;
+}
+
+/* Nome do sistema */
+#app .navbar-brand {
+    color: white;
+    font-size: 22px;
+}
+
+/* Opções do menu */
+#app .navbar-nav .nav-link {
+    color: #e5e0f4;
+    border-radius: 6px;
+    padding: 8px 10px;
+}
+
+/* Opção selecionada e efeito do mouse */
+#app .navbar-nav .nav-link.active,
+#app .navbar-nav .nav-link:hover {
+    background-color: #6554c0;
+    color: white;
+}
+
+/* Nome e perfil do usuário */
+#app .navbar-text {
+    color: white;
+}
+
+/* Botão Sair */
+#app .navbar .btn-outline-secondary {
+    color: white;
+    border-color: #ded9eb;
+}
+
+#app .navbar .btn-outline-secondary:hover {
+    background-color: #6554c0;
+}
+
+/* Botão do menu em telas menores */
+#app .navbar-toggler {
+    background-color: #e5e0f4;
+}
+
+/* =====================================
+   PERSONALIZAÇÃO DO PAINEL INICIAL
+   ===================================== */
+
+/* Espaçamento das telas internas */
+#app main {
+    padding-left: 30px;
+    padding-right: 30px;
+}
+
+/* Títulos das telas */
+#app .tela h2 {
+    color: #433878;
+    font-weight: 600;
+    margin-bottom: 15px;
+}
+
+/* Cartões de indicadores */
+#inicio-resumo .card {
+    border: 1px solid #ded9eb;
+    border-top: 4px solid #6554c0;
+    border-radius: 8px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+}
+
+/* Distribui os cinco cartões em telas grandes */
+@media (min-width: 1200px) {
+    #inicio-resumo > div {
+        width: 20%;
+    }
+}
+
+/* Espaçamento em telas menores */
+@media (max-width: 768px) {
+    #app main {
+        padding-left: 15px;
+        padding-right: 15px;
+    }
+}
+
+/* Cores dos cartões conforme a situação */
+
+/* Empenhos em aberto */
+#inicio-resumo > div:nth-child(1) .card {
+    border-top-color: #d97706;
+}
+
+/* Itens disponíveis */
+#inicio-resumo > div:nth-child(2) .card {
+    border-top-color: #16a34a;
+}
+
+/* Itens avariados */
+#inicio-resumo > div:nth-child(3) .card {
+    border-top-color: #dc2626;
+}
+
+/* Itens extraviados */
+#inicio-resumo > div:nth-child(4) .card {
+    border-top-color: #6554c0;
+}
+
+/* Materiais com estoque baixo */
+#inicio-resumo > div:nth-child(5) .card {
+    border-top-color: #ca8a04;
+}
+
+/* =====================================
+   PERSONALIZAÇÃO DAS TABELAS
+   ===================================== */
+
+#app .table-responsive {
+    background-color: white;
+    border: 1px solid #ded9eb;
+    border-radius: 8px;
+}
+
+#app .table {
+    margin-bottom: 0;
+    --bs-table-color: #302b45;
+    --bs-table-hover-bg: #f1eff9;
+}
+
+/* Cabeçalho das tabelas */
+#app .table thead th {
+    background-color: #e5e0f4;
+    color: #433878;
+    padding: 12px;
+}
+
+/* Células das tabelas */
+#app .table td {
+    padding: 10px 12px;
+    vertical-align: middle;
+}
+
+/* =====================================
+   PERSONALIZAÇÃO DOS BOTÕES E FORMULÁRIOS
+   ===================================== */
+
+/* Botões principais */
+#app .btn-primary {
+    --bs-btn-bg: #6554c0;
+    --bs-btn-border-color: #6554c0;
+    --bs-btn-hover-bg: #433878;
+    --bs-btn-hover-border-color: #433878;
+    --bs-btn-active-bg: #433878;
+    --bs-btn-active-border-color: #433878;
+}
+
+/* Botões principais com contorno */
+#app .btn-outline-primary {
+    --bs-btn-color: #6554c0;
+    --bs-btn-border-color: #6554c0;
+    --bs-btn-hover-color: white;
+    --bs-btn-hover-bg: #6554c0;
+    --bs-btn-hover-border-color: #6554c0;
+    --bs-btn-active-bg: #433878;
+    --bs-btn-active-border-color: #433878;
+}
+
+/* Campos dos formulários */
+#app .form-control,
+#app .form-select {
+    border-color: #ded9eb;
+    border-radius: 6px;
+}
+
+/* Destaque dos campos selecionados */
+#app .form-control:focus,
+#app .form-select:focus {
+    border-color: #6554c0;
+    box-shadow: 0 0 0 3px rgba(101, 84, 192, 0.15);
+}
+
+/* Rótulos dos campos */
+#app .form-label {
+    color: #302b45;
+    font-weight: 500;
+}
+
+/* Cartões das telas internas */
+#app .card {
+    border-radius: 8px;
+    border-color: #ded9eb;
+}
+
+/* Personalização das abas internas */
+#app .nav-tabs {
+    border-bottom-color: #ded9eb;
+}
+
+#app .nav-tabs .nav-link {
+    color: #6554c0;
+}
+
+#app .nav-tabs .nav-link:hover {
+    background-color: #e5e0f4;
+}
+
+#app .nav-tabs .nav-link.active {
+    color: #433878;
+    background-color: white;
+    font-weight: 600;
+    border-color: #ded9eb #ded9eb white;
+}
+
+/* Mantém os cartões da mesma linha com alturas iguais */
+#inicio-resumo .card {
+    height: 100%;
+}
+
+/* Ajuste do último cartão em celulares */
+@media (max-width: 575px) {
+    #inicio-resumo > div:last-child {
+        width: 100%;
+    }
+}
+
 @media print {
     html {
         color-scheme: light;

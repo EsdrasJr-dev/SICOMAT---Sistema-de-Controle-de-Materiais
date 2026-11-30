@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-bs-theme="dark">
+<html lang="pt-BR" data-bs-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,24 +10,75 @@
 <body class="bg-body-tertiary">
 
 <!-- LOGIN -->
-<div id="login" class="container py-5" style="max-width: 400px">
-  <div class="card shadow-sm">
-    <div class="card-body p-4">
-      <h1 class="h3 text-center mb-0">SICOMAT</h1>
-      <p class="text-center text-body-secondary">Controle de Materiais</p>
-      <div class="mb-3">
-        <label class="form-label" for="login-login">Login</label>
-        <input id="login-login" class="form-control" autocomplete="username">
+<div id="login" class="login-container">
+
+  <!-- Lado esquerdo: apresentação do sistema -->
+  <div class="login-apresentacao">
+    <h1 class="login-marca">
+    <svg width="48" height="48" viewBox="0 0 48 48"
+         fill="none" stroke="currentColor"
+         stroke-width="2.5" stroke-linejoin="round"
+         aria-hidden="true">
+        <path d="M5 14 L24 4 L43 14 L24 24 Z
+                 M5 14 V34 L24 44 L43 34 V14
+                 M24 24 V44 M14 9 L33 19"/>
+    </svg>
+    SICOMAT
+</h1>
+    <p>Sistema de Controle de Materiais</p>
+
+    <h2>Controle inteligente.<br>Gestão eficiente.</h2>
+
+    <p>
+      Organize e acompanhe seus materiais
+      em um só lugar.
+    </p>
+  </div>
+
+  <!-- Lado direito: formulário de acesso -->
+  <div class="login-acesso">
+    <div class="card login-card shadow-sm">
+      <div class="card-body p-4">
+
+        <h2 class="h3">Bem-vindo(a)!</h2>
+        <p class="text-body-secondary">
+          Acesse sua conta para continuar.
+        </p>
+
+        <div class="mb-3">
+          <label class="form-label" for="login-login">
+            Login
+          </label>
+          <input id="login-login"
+                 class="form-control"
+                 placeholder="Digite seu login"
+                 autocomplete="username">
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label" for="login-senha">
+            Senha
+          </label>
+          <input id="login-senha"
+                 type="password"
+                 class="form-control"
+                 placeholder="Digite sua senha"
+                 autocomplete="current-password">
+        </div>
+
+        <p id="login-erro" class="text-danger small"></p>
+
+        <button class="btn btn-primary w-100"
+                data-action="entrar">
+          Entrar
+        </button>
+
       </div>
-      <div class="mb-3">
-        <label class="form-label" for="login-senha">Senha</label>
-        <input id="login-senha" type="password" class="form-control" autocomplete="current-password">
-      </div>
-      <p id="login-erro" class="text-danger small"></p>
-      <button class="btn btn-primary w-100" data-action="entrar">Entrar</button>
     </div>
   </div>
+
 </div>
+
 
 <!-- SISTEMA -->
 <div id="app" hidden>
