@@ -31,4 +31,13 @@ body {
         background: #fff !important;
         color: #000 !important;
     }
+    .table,
+    .table > :not(caption) > * > * {
+        color: #000 !important;
+        background-color: #fff !important;
+        border-color: #999 !important;
+    }
+    .text-body-secondary {
+        color: #444 !important;
+    }
 }
