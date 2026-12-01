@@ -1,21 +1,12 @@
 .navbar-nav .nav-link {
     white-space: nowrap;
 }
-body {
-    min-height: 100vh;
-}
-#inicio-resumo .card {
-    border-left: 4px solid var(--bs-primary);
-}
 .table thead th {
     font-weight: 600;
     white-space: nowrap;
 }
 .table td .btn {
     white-space: nowrap;
-}
-.nav-tabs .nav-link.active {
-    font-weight: 600;
 }
 
 /* =====================================
@@ -140,6 +131,7 @@ body {
 
 /* Fundo do sistema */
 body {
+    min-height: 100vh;
     --bs-tertiary-bg-rgb: 241, 239, 249;
     background-color: #f1eff9;
     color: #302b45;
@@ -216,6 +208,7 @@ body {
     border-top: 4px solid #6554c0;
     border-radius: 8px;
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+    height: 100%;
 }
 
 /* Distribui os cinco cartões em telas grandes */
@@ -360,11 +353,6 @@ body {
     border-color: #ded9eb #ded9eb white;
 }
 
-/* Mantém os cartões da mesma linha com alturas iguais */
-#inicio-resumo .card {
-    height: 100%;
-}
-
 /* Ajuste do último cartão em celulares */
 @media (max-width: 575px) {
     #inicio-resumo > div:last-child {
@@ -382,9 +370,15 @@ body {
     select {
         display: none !important;
     }
+
+    /* Oculta os filtros do relatório na impressão */
+    #tela-relatorios > .row {
+        display: none !important;
+    }
     body {
         background: #fff !important;
         color: #000 !important;
+
     }
     .table,
     .table > :not(caption) > * > * {

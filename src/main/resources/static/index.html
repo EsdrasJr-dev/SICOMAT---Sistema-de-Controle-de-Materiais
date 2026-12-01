@@ -317,21 +317,25 @@
     </section>
 
     <!-- MEU PERFIL -->
-    <section id="tela-perfil" class="tela" hidden>
-      <h2 class="h4">Meu Perfil</h2>
-      <dl class="row" style="max-width: 500px">
-        <dt class="col-4">Nome</dt><dd class="col-8" id="perfil-nome"></dd>
-        <dt class="col-4">Login</dt><dd class="col-8" id="perfil-login"></dd>
-        <dt class="col-4">Cargo</dt><dd class="col-8" id="perfil-cargo"></dd>
-      </dl>
-      <h3 class="h5">Alterar senha</h3>
-      <div style="max-width: 320px">
-        <input id="senha-atual" type="password" class="form-control mb-2" placeholder="Senha atual">
-        <input id="senha-nova" type="password" class="form-control mb-2" placeholder="Nova senha">
+      <section id="tela-perfil" class="tela" hidden><h2 class="h4">Meu Perfil</h2><div class="row g-3">
+        <!-- Dados do usuário -->
+        <div class="col-md-6"><div class="card p-4 h-100"><h3 class="h5 mb-3">Dados do usuário</h3>
+          <dl class="row mb-0"><dt class="col-4">Nome</dt><dd class="col-8" id="perfil-nome"></dd>
+            <dt class="col-4">Login</dt><dd class="col-8" id="perfil-login"></dd>
+            <dt class="col-4">Cargo</dt><dd class="col-8" id="perfil-cargo"></dd>
+          </dl>
+        </div>
+      </div>
+      <!-- Alteração de senha -->
+       <div class="col-md-6"><div class="card p-4 h-100"><h3 class="h5 mb-3">Alterar senha</h3>
+        <label class="form-label" for="senha-atual">Senha atual</label><input id="senha-atual" type="password" class="form-control mb-3" placeholder="Digite sua senha atual">
+        <label class="form-label" for="senha-nova">Nova senha</label><input id="senha-nova" type="password" class="form-control mb-3" placeholder="Digite sua nova senha">
         <p id="perfil-msg" class="small"></p>
         <button class="btn btn-primary" data-action="alterar-senha">Salvar nova senha</button>
+        </div>
       </div>
-    </section>
+    </div>
+  </section>
 
     <!-- USUÁRIOS só Adm do Sistema ve -->
     <section id="tela-usuarios" class="tela" hidden>
