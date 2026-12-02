@@ -65,7 +65,6 @@ A arquitetura está descrita em [docs/arquitetura.md](docs/arquitetura.md). As r
 | --- | --- |
 | Rodrigo Felipe | Frontend |
 | Vinicius Rodrigo | Frontend |
-| Thiago Domingos | Frontend |
 | Esdras Batista | Backend e banco de dados |
 | Gabriel Rodrigues | Backend e banco de dados |
 | Midiane S. Victorino | Backend e banco de dados |
