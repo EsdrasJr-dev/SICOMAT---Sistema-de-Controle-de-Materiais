@@ -11,6 +11,7 @@ import br.com.sicomat.estoque.infrastructure.persistence.ItemMaterialJpaReposito
 import br.com.sicomat.estoque.infrastructure.persistence.MaterialJpaEntity;
 import br.com.sicomat.estoque.infrastructure.persistence.MaterialJpaRepository;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,25 +38,17 @@ public class EstoqueApplicationService {
     @Transactional
     public MaterialResponse cadastrarMaterial(UsuarioAutenticado usuario, CriarMaterialRequest requisicao) {
         String setor = usuario.setor();
-        String codigo = requisicao.codigo().trim();
-        if (materiais.existsBySetorAndCodigoIgnoreCase(setor, codigo)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe material com esse código neste estoque.");
-        }
+        String codigo = gerarCodigoInterno();
         MaterialJpaEntity material = materiais.save(
-                new MaterialJpaEntity(setor, codigo, requisicao.nome().trim()));
+                new MaterialJpaEntity(setor, codigo, requisicao.nome().trim(), "", requisicao.quantidadeMinima()));
         return respostaMaterial(material);
     }
 
     @Transactional
     public MaterialResponse editarMaterial(UsuarioAutenticado usuario, long id, CriarMaterialRequest requisicao) {
         MaterialJpaEntity material = buscarDoSetor(usuario, id);
-        String codigo = requisicao.codigo().trim();
-        boolean codigoEmUso = materiais.existsBySetorAndCodigoIgnoreCase(usuario.setor(), codigo)
-                && !material.getCodigo().equalsIgnoreCase(codigo);
-        if (codigoEmUso) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe material com esse código neste estoque.");
-        }
-        material.editar(codigo, requisicao.nome().trim());
+        material.editar(material.getCodigo(), requisicao.nome().trim(),
+                material.getSecao(), requisicao.quantidadeMinima());
         return respostaMaterial(material);
     }
 
@@ -149,8 +142,13 @@ public class EstoqueApplicationService {
                 material.getCodigo(),
                 material.getNome(),
                 material.isAtivo(),
+                material.getQuantidadeMinima(),
                 itens.countByMaterial_Id(material.getId()),
                 itens.countByMaterial_IdAndStatusAndEmpenhoPendenteIsNull(material.getId(), StatusItem.DISPONIVEL));
+    }
+
+    private static String gerarCodigoInterno() {
+        return "MAT-" + UUID.randomUUID();
     }
 
     private static ItemMaterialResponse respostaItem(ItemMaterialJpaEntity item) {

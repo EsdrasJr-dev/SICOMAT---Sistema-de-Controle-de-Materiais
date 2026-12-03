@@ -45,6 +45,14 @@ public class MovimentacaoController {
         return pagina(movimentacoes.listarAbertos(usuario, pagina, tamanho));
     }
 
+    @GetMapping
+    public PaginaResponse<EmpenhoResponse> listarTodos(
+            @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "20") int tamanho) {
+        return pagina(movimentacoes.listarTodos(usuario, pagina, tamanho));
+    }
+
     @PostMapping
     @PreAuthorize("hasRole('OPERADOR_ESTOQUE')")
     public ResponseEntity<EmpenhoResponse> criar(
@@ -90,6 +98,11 @@ public class MovimentacaoController {
     public List<DevolucaoResponse> listarDevolucoes(
             @AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable long id) {
         return movimentacoes.listarDevolucoes(usuario, id);
+    }
+
+    @GetMapping("/devolucoes")
+    public List<DevolucaoResponse> listarDevolucoes(@AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return movimentacoes.listarDevolucoes(usuario);
     }
 
     @PostMapping("/{id}/itens/{itemEmpenhoId}/extravio")

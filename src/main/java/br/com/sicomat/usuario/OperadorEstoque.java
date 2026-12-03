@@ -8,7 +8,6 @@ import br.com.sicomat.movimentacao.Devolucao;
 import br.com.sicomat.movimentacao.Empenho;
 import br.com.sicomat.movimentacao.ItemDevolucao;
 import br.com.sicomat.painel.PainelConferencia;
-import br.com.sicomat.seguranca.VerificadorFacial;
 import java.util.List;
 import java.util.Objects;
 
@@ -16,20 +15,18 @@ public class OperadorEstoque extends Usuario {
 
     private final String turno;
     private final Estoque estoque;
-    private final VerificadorFacial verificadorFacial;
     private final PainelConferencia painel;
 
     public OperadorEstoque(String nome, String matricula, String senhaHash, String turno,
-                           Estoque estoque, VerificadorFacial verificadorFacial) {
-        this(nome, matricula, senhaHash, turno, estoque, verificadorFacial, null);
+                           Estoque estoque) {
+        this(nome, matricula, senhaHash, turno, estoque, null);
     }
 
     public OperadorEstoque(String nome, String matricula, String senhaHash, String turno,
-                           Estoque estoque, VerificadorFacial verificadorFacial, PainelConferencia painel) {
+                           Estoque estoque, PainelConferencia painel) {
         super(nome, matricula, senhaHash);
         this.turno = textoObrigatorio(turno, "turno");
         this.estoque = Objects.requireNonNull(estoque, "O estoque é obrigatório para o operador.");
-        this.verificadorFacial = verificadorFacial;
         this.painel = painel;
     }
 
@@ -60,12 +57,7 @@ public class OperadorEstoque extends Usuario {
         }
     }
 
-    public boolean confirmarEmpenho(Empenho empenho, byte[] imagem) {
-        validarAcesso(empenho);
-        return empenho.confirmarComFace(this, verificadorFacial, imagem);
-    }
-
-    public boolean confirmarComPin(Empenho empenho, String pin, String justificativa) {
+    public boolean confirmarEmpenho(Empenho empenho, String pin, String justificativa) {
         validarAcesso(empenho);
         return empenho.confirmarComPin(this, pin, justificativa);
     }

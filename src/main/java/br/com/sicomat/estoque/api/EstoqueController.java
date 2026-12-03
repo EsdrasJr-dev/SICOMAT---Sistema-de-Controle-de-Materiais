@@ -72,7 +72,6 @@ public class EstoqueController {
     }
 
     @GetMapping("/itens")
-    @PreAuthorize("hasRole('ADMINISTRADOR_ESTOQUE')")
     public List<ItemMaterialResponse> listarTodosOsItens(@AuthenticationPrincipal UsuarioAutenticado usuario) {
         return estoque.listarTodosOsItens(usuario);
     }

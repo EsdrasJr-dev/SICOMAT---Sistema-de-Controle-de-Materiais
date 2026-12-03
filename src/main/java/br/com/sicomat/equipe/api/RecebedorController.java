@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/recebedores")
-@PreAuthorize("hasAnyRole('ADMINISTRADOR_ESTOQUE', 'OPERADOR_ESTOQUE')")
+@PreAuthorize("hasAnyRole('ADMINISTRADOR_SISTEMA', 'ADMINISTRADOR_ESTOQUE', 'OPERADOR_ESTOQUE')")
 public class RecebedorController {
 
     private final RecebedorApplicationService recebedores;
@@ -33,7 +33,7 @@ public class RecebedorController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMINISTRADOR_ESTOQUE')")
+    @PreAuthorize("hasRole('ADMINISTRADOR_SISTEMA')")
     public ResponseEntity<RecebedorResponse> cadastrar(
             @AuthenticationPrincipal UsuarioAutenticado usuario,
             @Valid @RequestBody CriarRecebedorRequest requisicao) {
@@ -42,14 +42,14 @@ public class RecebedorController {
     }
 
     @PatchMapping("/{id}/inativacao")
-    @PreAuthorize("hasRole('ADMINISTRADOR_ESTOQUE')")
+    @PreAuthorize("hasRole('ADMINISTRADOR_SISTEMA')")
     public ResponseEntity<Void> inativar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable long id) {
         recebedores.inativar(usuario, id);
         return ResponseEntity.noContent().build();
     }
 
     @PatchMapping("/{id}/pin")
-    @PreAuthorize("hasRole('ADMINISTRADOR_ESTOQUE')")
+    @PreAuthorize("hasRole('ADMINISTRADOR_SISTEMA')")
     public ResponseEntity<Void> redefinirPin(
             @AuthenticationPrincipal UsuarioAutenticado usuario,
             @PathVariable long id,

@@ -5,6 +5,7 @@ public record MaterialResponse(
         String codigo,
         String nome,
         boolean ativo,
+        int quantidadeMinima,
         long quantidadeTotal,
         long quantidadeDisponivel) {
 }

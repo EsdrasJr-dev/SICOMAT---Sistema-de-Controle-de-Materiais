@@ -1,18 +1,8 @@
 document.addEventListener("DOMContentLoaded", function () {
 
   // =====================================================================
-  // CONFIGURAÇÃO DO LOGIN  (é só aqui que você mexe)
-  // =====================================================================
-  // false = login local, para testar sem back-end (admin / operador / sistema, senha 1234)
-  // true  = login feito pelo servidor (back-end Spring)
-  const USAR_SERVIDOR = false;
-
-  // Endereço do back-end:
-  //   ""                      -> quando você abre o sistema pelo próprio Spring (http://localhost:8080/index.html)
-  //   "http://localhost:8080" -> quando você abre pelo Live Server (o back-end precisa liberar o CORS)
-  const URL_BASE = "";
-
   // ELEMENTOS DE LOGIN E PAINEL
+  // =====================================================================
   const telaLogin = document.getElementById("login");
   const telaSistema = document.getElementById("app");
   const campoLogin = document.getElementById("login-login");
@@ -25,8 +15,9 @@ document.addEventListener("DOMContentLoaded", function () {
   const inicioNome = document.getElementById("inicio-nome");
   const inicioAviso = document.getElementById("inicio-aviso");
 
+  // =====================================================================
   // USUÁRIOS (contas de acesso)
-  const CH_USUARIOS = "sicomat_usuarios";
+  // =====================================================================
   const PERFIS = {
     operador: " (Operador)",
     estoque: " (Adm do Estoque)",
@@ -36,93 +27,223 @@ document.addEventListener("DOMContentLoaded", function () {
   // Telas que cada perfil pode abrir
   const TELAS_PERMITIDAS = {
     operador: ["inicio", "consultar", "registrar", "historico", "relatorios", "perfil"],
-    estoque: ["inicio", "consultar", "registrar", "historico", "relatorios", "gerenciar", "perfil"],
-    sistema: ["inicio", "perfil", "usuarios", "funcionarios"]
+    estoque: ["inicio", "consultar", "historico", "relatorios", "gerenciar", "perfil"],
+    sistema: ["inicio", "gerenciar", "perfil", "usuarios"]
   };
 
-  function lerUsuarios() {
-    try {
-      const lista = JSON.parse(localStorage.getItem(CH_USUARIOS));
-      if (Array.isArray(lista) && lista.length) return lista;
-    } catch (e) {}
-    return [
-      { nome: "Vinicius Rodrigo", login: "operador", senha: "1234", perfil: "operador", ativo: true },
-      { nome: "Esdras Batista", login: "admin", senha: "1234", perfil: "estoque", ativo: true },
-      { nome: "Administrador do Sistema", login: "sistema", senha: "1234", perfil: "sistema", ativo: true }
-    ];
-  }
-  function gravarUsuarios() {
-    try {
-      localStorage.setItem(CH_USUARIOS, JSON.stringify(usuarios));
-    } catch (e) {
-      console.warn("Não foi possível salvar os usuários.");
-    }
-  }
-  const usuarios = lerUsuarios();
+  let usuarios = [];
   let usuarioLogado = null;
   let autorizacaoAtual = null;
+  let materiaisApi = [];
+  let consultaMateriaisVersao = 0;
+  let itensApi = [];
+  let itensDisponiveisApi = [];
+  let consultaItensVersao = 0;
+  let salvandoItem = false;
 
-  // Consulta a conta no servidor usando as credenciais informadas
-  async function consultarConta(autorizacao) {
-    const resposta = await fetch(URL_BASE + "/api/v1/conta", {
-      method: "GET",
-      headers: {
-        "Authorization": autorizacao
-      },
+  // Dados de equipes e recebedores recebidos da API
+  let equipesApi = [];
+  let recebedoresApi = [];
+
+  let consultaEquipesVersao = 0;
+  let consultaRecebedoresVersao = 0;
+
+  let salvandoEquipe = false;
+  let salvandoRecebedor = false;
+
+  // Dados das movimentações recebidos da API
+  let devolucoesApi = [];
+
+  let consultaMovimentacoesVersao = 0;
+  let salvandoEmpenho = false;
+  let confirmandoEmpenho = false;
+  let cancelandoEmpenho = false;
+  let salvandoDevolucao = false;
+
+    // Função central de comunicação com o backend
+  async function requisitarApi(
+    caminho,
+    metodo = "GET",
+    dados = null,
+    autorizacao = autorizacaoAtual
+  ) {
+    if (!autorizacao) {
+      throw new Error("Usuário não autenticado.");
+    }
+
+    const headers = {
+      "Authorization": autorizacao,
+      "Accept": "application/json"
+    };
+
+    const opcoes = {
+      method: metodo,
+      headers: headers,
       credentials: "same-origin"
-    });
+    };
+
+    // Obtém o token CSRF para operações de escrita
+    if (!["GET", "HEAD", "OPTIONS"].includes(metodo)) {
+      const csrf = await requisitarApi(
+        "/api/v1/csrf",
+        "GET",
+        null,
+        autorizacao
+      );
+
+      headers[csrf.headerName] = csrf.token;
+    }
+
+    // Converte os dados enviados para JSON
+    if (dados !== null) {
+      headers["Content-Type"] = "application/json";
+      opcoes.body = JSON.stringify(dados);
+    }
+
+    const resposta = await fetch(caminho, opcoes);
 
     if (!resposta.ok) {
       throw new Error("HTTP " + resposta.status);
     }
 
-    return await resposta.json();
+    // Trata respostas sem conteúdo
+    const conteudo = await resposta.text();
+
+    return conteudo ? JSON.parse(conteudo) : null;
   }
 
-  function converterPerfil(perfilBackend) {
-    const perfis = {
-      OPERADOR_ESTOQUE: "operador",
-      ADMINISTRADOR_ESTOQUE: "estoque",
-      ADMINISTRADOR_SISTEMA: "sistema"
-    };
-
-    return perfis[perfilBackend] || null;
+  // Consulta os dados do usuário autenticado
+  async function consultarConta(autorizacao) {
+    return await requisitarApi(
+      "/api/v1/conta",
+      "GET",
+      null,
+      autorizacao
+    );
   }
 
-  function telaPermitida(nome) {
-    return !!usuarioLogado &&
-      TELAS_PERMITIDAS[usuarioLogado.perfil].includes(nome);
-  }
+    // Busca os materiais cadastrados no backend
+    async function carregarMateriais() {
+    const dados = await requisitarApi("/api/v1/materiais");
 
-  // DADOS DO ESTOQUE
-  const CH_MATERIAIS = "sicomat_materiais";
-  const CH_ITENS = "sicomat_itens";
-  const CH_FUNCIONARIOS = "sicomat_funcionarios";
-  const CH_EQUIPES = "sicomat_equipes";
-  const CH_EMPENHOS = "sicomat_empenhos";
-
-  function lerLista(chave) {
-    try {
-      return JSON.parse(localStorage.getItem(chave)) || [];
-    } catch (e) {
-      return [];
+    if (!Array.isArray(dados)) {
+      throw new Error("Resposta de materiais inválida.");
     }
+
+    return dados;
   }
-  function gravarLista(chave, lista) {
-    try {
-      localStorage.setItem(chave, JSON.stringify(lista));
-    } catch (e) {
-      console.warn("Não foi possível salvar.");
+
+    async function carregarItens() {
+    const [todos, disponiveis] = await Promise.all([
+      requisitarApi("/api/v1/itens"),
+      requisitarApi("/api/v1/itens/disponiveis")
+    ]);
+
+    if (!Array.isArray(todos) ||
+        !Array.isArray(disponiveis)) {
+      throw new Error("Resposta de itens inválida.");
     }
+
+    return { todos, disponiveis };
   }
 
-  const materiais = lerLista(CH_MATERIAIS);       // codigo, nome, secao, ativo 
-  const itens = lerLista(CH_ITENS);               // patrimonio, codigo, ativo 
-  const funcionarios = lerLista(CH_FUNCIONARIOS); // nome, matricula, pin, ativo 
-  const equipes = lerLista(CH_EQUIPES);           // nome 
-  const empenhos = lerLista(CH_EMPENHOS);
+  // Busca as equipes cadastradas no backend
+async function carregarEquipes() {
+  const dados = await requisitarApi("/api/v1/equipes");
 
+  if (!Array.isArray(dados)) {
+    throw new Error("Resposta de equipes inválida.");
+  }
+
+  return dados;
+}
+
+// Busca os recebedores cadastrados no backend
+async function carregarRecebedores() {
+  const dados = await requisitarApi("/api/v1/recebedores");
+
+  if (!Array.isArray(dados)) {
+    throw new Error("Resposta de recebedores inválida.");
+  }
+
+  return dados;
+}
+
+// Busca todas as páginas de uma consulta da API
+async function carregarTodasPaginas(caminho) {
+  const registros = [];
+  let pagina = 0;
+
+  while (true) {
+    const dados = await requisitarApi(caminho + "?pagina=" + pagina + "&tamanho=20");
+
+    if (!dados || !Array.isArray(dados.conteudo) || dados.pagina !== pagina || typeof dados.ultima !== "boolean") {throw new Error("Resposta paginada inválida.");
+    }
+
+    registros.push(...dados.conteudo);
+
+    if (dados.ultima) {
+      break;
+    }
+
+    pagina++;
+  }
+
+  return registros;
+}
+
+async function carregarTodosEmpenhos() {
+  return await carregarTodasPaginas("/api/v1/empenhos");
+}
+
+async function carregarUsuariosApi() {
+  const dados = await requisitarApi("/api/v1/usuarios");
+  if (!Array.isArray(dados)) throw new Error("Resposta de usuários inválida.");
+  return dados;
+}
+
+// Busca os itens disponíveis para retirada
+async function carregarItensDisponiveis() {
+  const dados = await requisitarApi("/api/v1/itens/disponiveis");
+
+  if (!Array.isArray(dados)) {
+    throw new Error("Resposta de itens disponíveis inválida.");
+  }
+
+  return dados;
+}
+
+function converterPerfil(perfilBackend) {
+  const perfis = {
+    OPERADOR_ESTOQUE: "operador",
+    ADMINISTRADOR_ESTOQUE: "estoque",
+    ADMINISTRADOR_SISTEMA: "sistema"
+  };
+
+  return perfis[perfilBackend] || null;
+}
+
+function telaPermitida(nome) {
+  return !!usuarioLogado &&
+    TELAS_PERMITIDAS[usuarioLogado.perfil].includes(nome);
+}
+
+  // =====================================================================
+  // Dados do servidor mantidos somente em memória durante a sessão
+  // =====================================================================
+  const materiais = [];
+  const itens = [];
+  const recebedores = [];
+  const equipes = [];
+  // empenho: { id, data, dataConf, recebedor(matrícula), recebedorNome, equipe,
+  //            status: Pendente | Confirmado | Encerrado | Cancelado, criadoPor,
+  //            itens: [{ patrimonio, codigo, material,
+  //                      situacao: Em uso | Devolvido | Avariado | Extraviado | Cancelado, dataDev }] }
+  let empenhos = [];
+
+  // =====================================================================
   // FUNÇÕES AUXILIARES
+  // =====================================================================
   function hojeISO() {
     const d = new Date();
     const mes = String(d.getMonth() + 1).padStart(2, "0");
@@ -132,32 +253,16 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function formatarData(iso) {
     if (!iso) return "";
-    const [a, m, d] = iso.split("-");
+    const [a, m, d] = iso.slice(0, 10).split("-");
     return d + "/" + m + "/" + a;
   }
 
-  // data e hora completas
-  function agoraISO() {
-    return new Date().toISOString();
-  }
-
-  // Mostra Registros antigos com a data
   function formatarDataHora(iso) {
     if (!iso) return "";
-    if (iso.indexOf("T") === -1) return formatarData(iso);
-    return new Date(iso).toLocaleString("pt-BR", {
-      day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+    const data = new Date(iso);
+    return Number.isNaN(data.getTime()) ? formatarData(iso) : data.toLocaleString("pt-BR", {
+      day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit"
     });
-  }
-
-  // Nome de quem está usando o sistema agora
-  function nomeOperador() {
-    return usuarioLogado ? usuarioLogado.nome : "";
-  }
-
-  function dentroDoPeriodo(dataISO, de, ate) {
-    const d = String(dataISO || "");
-    return (de === "" || d >= de) && (ate === "" || d <= ate);
   }
 
   function escapar(texto) {
@@ -170,10 +275,6 @@ document.addEventListener("DOMContentLoaded", function () {
     return escapar(String(texto)).replace(/"/g, "&quot;");
   }
 
-  function etiqueta(texto, cor) {
-    return '<span class="badge text-bg-' + cor + '">' + escapar(texto) + "</span>";
-  }
-
   // Tabela com colunas { titulo, valor(linha) } — os valores são escapados
   function montarTabela(tabela, colunas, linhas) {
     const cabecalho = "<thead><tr>" +
@@ -182,14 +283,14 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const corpo = linhas.length
       ? "<tbody>" + linhas.map(l =>
-          "<tr>" + colunas.map(c => "<td>" + (c.html ? c.valor(l) : escapar(String(c.valor(l)))) + "</td>").join("") + "</tr>" 
+          "<tr>" + colunas.map(c => "<td>" + escapar(String(c.valor(l))) + "</td>").join("") + "</tr>"
         ).join("") + "</tbody>"
       : '<tbody><tr><td colspan="' + colunas.length + '" class="text-center text-muted">Nenhum registro encontrado.</td></tr></tbody>';
 
     tabela.innerHTML = cabecalho + corpo;
   }
 
-  // Tabela onde as células já são HTML pronto
+  // Tabela onde as células já são HTML pronto (para ter botões)
   function montarTabelaGerenciar(tabela, titulos, linhas) {
     let html = "<thead><tr>";
     for (let i = 0; i < titulos.length; i++) {
@@ -245,42 +346,12 @@ document.addEventListener("DOMContentLoaded", function () {
     return empenhos.find(e => String(e.id) === String(id)) || null;
   }
 
-  // Um item está "em empenho" se está num empenho confirmado e ainda não voltou
+  // Um item está "em empenho" se está num empenho pendente ou confirmado
   function itemEmUso(patrimonio) {
     return empenhos.some(e =>
-      e.status === "Confirmado" &&
+      (e.status === "Pendente" || e.status === "Confirmado") &&
       e.itens.some(i => i.patrimonio === patrimonio && i.situacao === "Em uso")
     );
-  }
-
-  // situação real de um item
-  function situacaoDoItem(it) {
-    if (itemEmUso(it.patrimonio)) return "Em empenho";
-    if (it.ativo) return "Disponível";
-    if (it.motivo === "Inativo") return "Inativo";
-    if (it.motivo === "Avariado" || it.motivo === "Extraviado") return it.motivo;
-
-    // dados antigos: procura nos empenhos o que aconteceu com o item
-    for (let a = 0; a < empenhos.length; a++) {
-      for (let b = 0; b < empenhos[a].itens.length; b++) {
-        const x = empenhos[a].itens[b];
-        if (x.patrimonio === it.patrimonio && (x.situacao === "Avariado" || x.situacao === "Extraviado")) {
-          return x.situacao;
-        }
-      }
-    }
-    return "Inativo";
-  }
-
-  function corDaSituacao(situacao) {
-    const cores = {
-      "Disponível": "success",
-      "Em empenho": "primary",
-      "Avariado": "warning",
-      "Extraviado": "danger",
-      "Inativo": "secondary"
-    };
-    return cores[situacao] || "secondary";
   }
 
   // Itens que podem ser empenhados agora
@@ -291,51 +362,13 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  function empenhoDoItem(patrimonio) {
-    return empenhos.find(e =>
-      e.status === "Confirmado" &&
-      e.itens.some(i => i.patrimonio === patrimonio && i.situacao === "Em uso")
-    ) || null;
-  }
-
-  function comQuem(patrimonio) {
-    const e = empenhoDoItem(patrimonio);
-    if (!e) return "—";
-    return e.recebedorNome + " (" + e.equipe + ") desde " + formatarDataHora(e.dataHora || e.dataConf || e.data);
-  }
-
-  function resumoMaterial(m) {
-    const meus = itens.filter(i => i.codigo === m.codigo);
-    const disp = m.ativo ? meus.filter(i => i.ativo && !itemEmUso(i.patrimonio)).length : 0;
-    const emUso = meus.filter(i => itemEmUso(i.patrimonio)).length;
-    const minimo = Number(m.minimo) || 0;
-
-    return {
-      total: meus.length,
-      disp: disp,
-      emUso: emUso,
-      minimo: minimo,
-      // alerta: material ativo, com mínimo definido, e disponíveis no mínimo ou abaixo dele
-      baixo: !!m.ativo && minimo > 0 && disp <= minimo
-    };
-  }
-
-  function textoAlerta(r) {
-    return r.disp === 0 ? "Sem estoque" : "Estoque baixo";
-  }
-
-  function etiquetaAlerta(r) {
-    return etiqueta(textoAlerta(r), r.disp === 0 ? "danger" : "warning");
-  }
-
-  function materiaisComAlerta() {
-    return materiais
-      .map(m => ({ m: m, r: resumoMaterial(m) }))
-      .filter(x => x.r.baixo);
-  }
-
   function textoItens(emp) {
     return emp.itens.map(i => i.material + " (" + i.patrimonio + ")").join(", ");
+  }
+
+  function devolucaoDoItem(itemEmpenhoId) {
+    return devolucoesApi.find(d => d.itemEmpenhoId === itemEmpenhoId ||
+      (d.itemEmpenhoIds || []).includes(itemEmpenhoId));
   }
 
   // Lista os itens de empenhos com determinada situação
@@ -347,12 +380,9 @@ document.addEventListener("DOMContentLoaded", function () {
       e.itens.forEach(i => {
         if (i.situacao === situacao) {
           r.push({
-            data: situacao === "Em uso" ? (e.dataConf || e.data) : (i.dataDev || e.data),
-            // data/hora e operador de cada registro
-            dataHora: situacao === "Em uso"
-              ? (e.dataHora || e.dataConf || e.data)
-              : (i.dataHoraDev || i.dataDev || e.data),
-            operador: situacao === "Em uso" ? (e.criadoPor || "—") : (i.devPor || "—"),
+            data: situacao === "Em uso" ? (e.dataConf || e.data) : (i.dataDev || (devolucaoDoItem(i.id) || {}).data || e.data),
+            dataHora: situacao === "Em uso" ? (e.dataConf || e.dataHora || e.data) : (i.dataHoraDev || (devolucaoDoItem(i.id) || {}).dataHora || e.dataHora || e.data),
+            operador: situacao === "Em uso" ? (e.criadoPor || "—") : ((devolucaoDoItem(i.id) || {}).operador || i.devPor || "—"),
             recebedor: e.recebedorNome,
             recebMat: e.recebedor,
             equipe: e.equipe,
@@ -366,6 +396,13 @@ document.addEventListener("DOMContentLoaded", function () {
     return r;
   }
 
+  function temEmpenhoAtivo(matricula) {
+    return empenhos.some(e =>
+      e.recebedor === matricula &&
+      (e.status === "Pendente" || e.status === "Confirmado")
+    );
+  }
+
   // Marca o empenho como encerrado quando todos os itens foram resolvidos
   function encerrarSeCompleto(emp) {
     if (emp.status === "Confirmado" && !emp.itens.some(i => i.situacao === "Em uso")) {
@@ -373,20 +410,15 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-    // Registra o resultado de um item (devolvido, avariado ou extraviado)
+  // Registra o resultado de um item (devolvido, avariado ou extraviado)
   function resolverItem(emp, patrimonio, situacao) {
     const it = emp.itens.find(i => i.patrimonio === patrimonio);
     if (!it) return;
     it.situacao = situacao;
     it.dataDev = hojeISO();
-    it.dataHoraDev = agoraISO();   
-    it.devPor = nomeOperador();      
     if (situacao !== "Devolvido") {
       const cadastro = acharItem(patrimonio);
-      if (cadastro) {
-        cadastro.ativo = false;    
-        cadastro.motivo = situacao; 
-      }
+      if (cadastro) cadastro.ativo = false;   // avariado/extraviado fica inativo
     }
     encerrarSeCompleto(emp);
   }
@@ -395,21 +427,15 @@ document.addEventListener("DOMContentLoaded", function () {
     return empenhos.reduce((m, e) => Math.max(m, e.id), 0) + 1;
   }
 
-  function gravarTudo() {
-    gravarLista(CH_MATERIAIS, materiais);
-    gravarLista(CH_ITENS, itens);
-    gravarLista(CH_FUNCIONARIOS, funcionarios);
-    gravarLista(CH_EQUIPES, equipes);
-    gravarLista(CH_EMPENHOS, empenhos);
-  }
-
+  // =====================================================================
   // JANELA DE MENSAGENS (modal)
+  // =====================================================================
   const modalEl = document.getElementById("modal");
   const modalTitulo = document.getElementById("modal-titulo");
   const modalCorpo = document.getElementById("modal-corpo");
   const modalRodape = document.getElementById("modal-rodape");
 
-  // botoes = lista de texto, classe, aoClicar, manter
+  // botoes = lista de { texto, classe, aoClicar, manter }
   // manter = true: o botão NÃO fecha a janela sozinho
   function abrirModal(titulo, corpoHTML, botoes) {
     if (!modalEl || !window.bootstrap) return;
@@ -448,7 +474,9 @@ document.addEventListener("DOMContentLoaded", function () {
     ]);
   }
 
+  // =====================================================================
   // NAVEGAÇÃO PRINCIPAL
+  // =====================================================================
   function mostrarTela(nome) {
     const alvo = document.getElementById("tela-" + nome);
 
@@ -466,13 +494,13 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     // Atualiza a tela toda vez que ela é aberta
-    if (nome === "inicio") mostrarInicio();
-    if (nome === "consultar") mostrarConsultar();
-    if (nome === "registrar") mostrarRegistrar();
-    if (nome === "historico") { histPagina = 1; renderizarHistorico(); }
-    if (nome === "gerenciar") atualizarGerenciar();
+    if (nome === "inicio") { mostrarInicio(); atualizarConsultaMateriais(); atualizarMovimentacoes(); }
+    if (nome === "consultar") atualizarConsultaMateriais();
+    if (nome === "registrar") { mostrarRegistrar(); atualizarMovimentacoes(); }
+    if (nome === "historico") carregarHistoricoDevolucoes();
+    if (nome === "relatorios") carregarHistoricoDevolucoes().then(gerarRelatorio);
+    if (nome === "gerenciar") carregarGerenciamento();
     if (nome === "usuarios") mostrarUsuarios();
-    if (nome === "funcionarios") mostrarFuncionarios();
   }
 
   document.querySelectorAll("[data-go]").forEach(link => {
@@ -487,19 +515,10 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   });
 
-  // Atualiza todas as telas de uma vez depois de qualquer mudança
-  function atualizarTudo() {
-    gravarTudo();
-    mostrarInicio();
-    mostrarConsultar();
-    mostrarRegistrar();
-    renderizarHistorico();
-    if (tabelaRelatorio && tabelaRelatorio.innerHTML.trim() !== "") gerarRelatorio();
-    atualizarGerenciar();
-  }
-
- 
-  // LOGIN  local ou pelo servidor, conforme USAR_SERVIDOR
+  // Atualiza todas as telas de uma vez (depois de qualquer mudança)
+  // =====================================================================
+  // LOGIN
+  // =====================================================================
   async function fazerLogin() {
     const login = campoLogin.value.trim();
     const senha = campoSenha.value;
@@ -511,23 +530,6 @@ document.addEventListener("DOMContentLoaded", function () {
       return;
     }
 
-    // MODO TESTE: confere na lista local, sem back-end
-    if (!USAR_SERVIDOR) {
-      const u = usuarios.find(x => x.login === login && x.senha === senha);
-
-      if (!u) {
-        mensagemErro.textContent = "Usuário ou senha incorretos.";
-        return;
-      }
-      if (!u.ativo) {
-        mensagemErro.textContent = "Este usuário está inativo.";
-        return;
-      }
-      logarUsuario(u);
-      return;
-    }
-
-    // MODO SERVIDOR: confere no back-end
     const credenciais = new TextEncoder().encode(login + ":" + senha);
     const autorizacao = "Basic " + btoa(
       String.fromCharCode(...credenciais)
@@ -538,16 +540,11 @@ document.addEventListener("DOMContentLoaded", function () {
     try {
       conta = await consultarConta(autorizacao);
     } catch (erro) {
-      console.error("Falha no login:", erro);
-
-      if (erro.message === "HTTP 401") {
-        mensagemErro.textContent = "Matrícula ou senha incorretas.";
-      } else if (erro.message === "HTTP 404") {
-        mensagemErro.textContent = "API não encontrada. Abra o sistema pelo servidor do back-end, não pelo Live Server.";
-      } else {
-        mensagemErro.textContent = "Não foi possível conectar ao servidor. Verifique se o back-end está rodando.";
-      }
-      return;
+    mensagemErro.textContent =
+     erro.message === "HTTP 401"
+       ? "Matrícula ou senha incorretas."
+        : "Não foi possível autenticar. Verifique a conexão com o servidor.";
+    return;
     }
 
     const perfil = converterPerfil(conta.perfil);
@@ -558,9 +555,9 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     const u = {
-      ...conta,
-      login: conta.matricula,
-      perfil: perfil
+       ...conta,
+        login: conta.matricula,
+        perfil: perfil
     };
 
     autorizacaoAtual = autorizacao;
@@ -580,15 +577,32 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Aviso e painel do Início
     if (inicioAviso) inicioAviso.hidden = !isAdminSistema;
+    document.querySelectorAll("[data-action='criar-empenho'], [data-action='registrar-devolucao']").forEach(btn => {
+      btn.disabled = u.perfil !== "operador";
+      btn.title = btn.disabled ? "Disponível apenas para operador do estoque" : "";
+    });
     const painel = document.getElementById("painel");
     if (painel) painel.hidden = isAdminSistema;
 
     // Cada perfil vê só os menus que pode usar
     document.querySelectorAll("[data-go]").forEach(l => {
       l.parentElement.hidden = !TELAS_PERMITIDAS[u.perfil].includes(l.getAttribute("data-go"));
+      if (l.getAttribute("data-go") === "gerenciar") {
+        l.textContent = isAdminSistema ? "Gerenciar Recebedores" : "Gerenciar Materiais";
+      }
     });
+    document.querySelectorAll("[data-perfis]").forEach(el => {
+      el.hidden = !el.getAttribute("data-perfis").split(",").includes(u.perfil);
+    });
+    const formularioRecebedor = document.getElementById("form-recebedor");
+    if (formularioRecebedor) formularioRecebedor.hidden = !isAdminSistema;
 
-    mostrarTela("inicio");
+    if (isAdminSistema) {
+      mostrarTela("gerenciar");
+      document.querySelector("[data-aba='ger-recebedores']")?.click();
+    } else {
+      mostrarTela("inicio");
+    }
   }
 
   if (botaoEntrar) botaoEntrar.addEventListener("click", fazerLogin);
@@ -601,15 +615,56 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   });
 
-  if (botaoSair) {
+    if (botaoSair) {
     botaoSair.addEventListener("click", function () {
       usuarioLogado = null;
       autorizacaoAtual = null;
+
+      // Limpa os dados recebidos da API
+      materiaisApi = [];
+      consultaMateriaisVersao++;
+      mostrarConsultar();
+      mostrarInicio();
+      mostrarInicio();
+      mostrarMateriais();
+      limparFormularioMaterial();
+      itensApi = [];
+      itensDisponiveisApi = [];
+      consultaItensVersao++;
+
+      mostrarItens();
+      mostrarInicio();
+
+      preencherSelectMateriais();
+      itemMaterial.value = "";
+      itemPatrimonio.value = "";
+      itemErro.textContent = "";
+
+      equipesApi = [];
+      consultaEquipesVersao++;
+      mostrarEquipes();
+      eqNome.value = "";
+      eqErro.textContent = "";
+
+      recebedoresApi = [];
+      consultaRecebedoresVersao++;
+      mostrarRecebedores();
+      recNome.value = "";
+      recMatricula.value = "";
+      recPin.value = "";
+      recErro.textContent = "";
+
+      const campoNovoPin = document.getElementById("novo-pin");
+
+      if (campoNovoPin) {
+        campoNovoPin.value = "";
+      }
+
+      fecharModal();
+
+      consultaMovimentacoesVersao++;
+
       rascunho = [];
-      if (empMatricula) empMatricula.value = "";
-      if (empPin) empPin.value = "";
-      if (devMatricula) devMatricula.value = "";
-      if (devPin) devPin.value = "";
       telaSistema.hidden = true;
       telaLogin.hidden = false;
       campoLogin.value = "";
@@ -618,7 +673,9 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  // Abas Registrar Movimentação e Gerenciar Materiais
+  // =====================================================================
+  // ABAS (Registrar Movimentação e Gerenciar Materiais)
+  // =====================================================================
   const registrarMsg = document.getElementById("registrar-msg");
 
   document.querySelectorAll(".nav-tabs .nav-link").forEach(botao => {
@@ -638,13 +695,14 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   });
 
+  // =====================================================================
   // PAINEL DO INÍCIO
+  // =====================================================================
   const painelVisao = document.getElementById("painel-visao");
   const painelEquipe = document.getElementById("painel-equipe");
   const painelRecebedor = document.getElementById("painel-recebedor");
   const tabelaInicio = document.getElementById("tabela-inicio");
   const inicioResumo = document.getElementById("inicio-resumo");
-  const inicioAlertas = document.getElementById("inicio-alertas");
 
   function cartao(titulo, valor) {
     return '<div class="col-6 col-md-3"><div class="card"><div class="card-body">' +
@@ -655,33 +713,18 @@ document.addEventListener("DOMContentLoaded", function () {
   function mostrarInicio() {
     if (!tabelaInicio) return;
 
-    // início — aviso de estoque baixo
-    const alertas = materiaisComAlerta();
-    if (alertas.length > 0) {
-      let aviso = '<div class="alert alert-warning"><strong>Atenção: estoque baixo</strong><ul class="mb-0">';
-      alertas.forEach(x => {
-        aviso += "<li>" + escapar(x.m.nome) + " – " + x.r.disp + " disponível(is), mínimo " + x.r.minimo +
-          " (" + escapar(textoAlerta(x.r)) + ")</li>";
-      });
-      aviso += "</ul></div>";
-      inicioAlertas.innerHTML = aviso;
-    } else {
-      inicioAlertas.innerHTML = "";
-    }
-
     // Cartões de resumo
+    const pendentes = empenhos.filter(e => e.status === "Pendente").length;
     inicioResumo.innerHTML =
       cartao("Itens em empenho aberto", listarItens("Em uso").length) +
+      cartao("Empenhos pendentes", pendentes) +
       cartao("Itens disponíveis", itensDisponiveis().length) +
-      cartao("Itens avariados", listarItens("Avariado").length) +
-      cartao("Itens extraviados", listarItens("Extraviado").length) +
-      cartao("Materiais com estoque baixo", alertas.length);
-
+      cartao("Itens extraviados", listarItens("Extraviado").length);
     // Filtros
     preencherSelect(painelEquipe, "Todas as equipes",
       equipes.map(q => ({ valor: q.nome, texto: q.nome })));
     preencherSelect(painelRecebedor, "Todos os recebedores",
-      funcionarios.map(f => ({ valor: f.matricula, texto: f.nome })));
+      recebedores.map(r => ({ valor: r.matricula, texto: r.nome })));
 
     const situacao = painelVisao.value === "extraviados" ? "Extraviado" : "Em uso";
     const equipe = painelEquipe.value;
@@ -692,140 +735,277 @@ document.addEventListener("DOMContentLoaded", function () {
       (recebedor === "" || l.recebMat === recebedor)
     );
 
+    const porRecebedor = new Map();
+    linhas.forEach(l => {
+      const chave = l.recebMat || l.recebedor;
+      if (!porRecebedor.has(chave)) {
+        porRecebedor.set(chave, {
+          recebedor: l.recebedor,
+          datas: new Set(),
+          empenhos: new Set(),
+          equipes: new Set(),
+          itens: []
+        });
+      }
+      const grupo = porRecebedor.get(chave);
+      grupo.datas.add(formatarData(l.data));
+      grupo.empenhos.add("Nº " + l.empenho);
+      grupo.equipes.add(l.equipe);
+      grupo.itens.push(l.material + " – " + l.patrimonio);
+    });
+    const agrupadas = [...porRecebedor.values()].map(grupo => ({
+      data: [...grupo.datas].join(", "),
+      empenhos: [...grupo.empenhos].join(", "),
+      recebedor: grupo.recebedor,
+      equipes: [...grupo.equipes].join(", "),
+      itens: grupo.itens.join("; ")
+    }));
+
     montarTabela(tabelaInicio, [
-      { titulo: "Data/Hora",   valor: l => formatarDataHora(l.dataHora) },
-      { titulo: "Empenho",     valor: l => "Nº " + l.empenho },
-      { titulo: "Recebedor",   valor: l => l.recebedor },
-      { titulo: "Equipe",      valor: l => l.equipe },
-      { titulo: "Material",    valor: l => l.material },
-      { titulo: "Patrimônio",  valor: l => l.patrimonio },
-      { titulo: "Operador",    valor: l => l.operador }            
-    ], linhas);
+      { titulo: "Data",       valor: l => l.data },
+      { titulo: "Empenhos",   valor: l => l.empenhos },
+      { titulo: "Recebedor",  valor: l => l.recebedor },
+      { titulo: "Equipe(s)",  valor: l => l.equipes },
+      { titulo: "Itens com o recebedor", valor: l => l.itens }
+    ], agrupadas);
   }
 
   [painelVisao, painelEquipe, painelRecebedor].forEach(sel => {
     if (sel) sel.addEventListener("change", mostrarInicio);
   });
 
+  // =====================================================================
   // CONSULTAR MATERIAIS
+  // =====================================================================
   const buscaTexto = document.getElementById("busca-texto");
-  const buscaSecao = document.getElementById("busca-secao");
   const buscaStatus = document.getElementById("busca-status");
   const tabelaMateriais = document.getElementById("tabela-materiais");
-  const blocoBuscaItens = document.getElementById("bloco-busca-itens");    
-  const tabelaBuscaItens = document.getElementById("tabela-busca-itens");   
 
     function mostrarConsultar() {
     if (!tabelaMateriais) return;
 
-    const secoes = [...new Set(materiais.map(m => m.secao))].sort();
-    preencherSelect(buscaSecao, "Todas as seções", secoes.map(s => ({ valor: s, texto: s })));
-
     const texto = buscaTexto.value.trim().toLowerCase();
-    const secao = buscaSecao.value;
     const status = buscaStatus.value;
 
-    const linhas = materiais.map(m => {
-      const r = resumoMaterial(m);  
-      return {
-        codigo: m.codigo,
-        nome: m.nome,
-        secao: m.secao,
-        ativo: m.ativo,
-        total: r.total,
-        disp: r.disp,
-        emUso: r.emUso,
-        minimo: r.minimo,            
-        baixo: r.baixo,              
-        r: r,                        
-        // patrimônios do material, para a busca achar o material pelo patrimônio
-        pats: itens.filter(i => i.codigo === m.codigo).map(i => i.patrimonio.toLowerCase())
-      };
-    }).filter(l =>
-      (texto === "" || l.nome.toLowerCase().includes(texto) || l.codigo.toLowerCase().includes(texto) ||
-        l.pats.some(p => p.includes(texto))) &&                                                              
-      (secao === "" || l.secao === secao) &&
-      (status === "" || (status === "disp" ? l.disp > 0 : status === "indisp" ? l.disp === 0 : l.baixo))    
+    const itensCorrespondentes = texto ? itensApi.filter(i => i.numeroPatrimonio.toLowerCase().includes(texto)) : [];
+    const codigosEncontrados = new Set(itensCorrespondentes.map(i => i.codigoMaterial));
+    const linhas = materiaisApi.map(m => ({
+      codigo: m.codigo,
+      nome: m.nome,
+      ativo: m.ativo,
+      total: m.quantidadeTotal,
+      disp: m.quantidadeDisponivel,
+      emUso: m.quantidadeEmpenhada ?? "—",
+      minimo: m.quantidadeMinima || 0
+    })).filter(l =>
+      (texto === "" ||
+        l.nome.toLowerCase().includes(texto) ||
+        l.codigo.toLowerCase().includes(texto) || codigosEncontrados.has(l.codigo)) &&
+      (status === "" ||
+        (status === "disp" ? l.disp > 0 : status === "baixo" ? l.minimo > 0 && l.disp <= l.minimo : l.disp === 0))
     );
 
     montarTabela(tabelaMateriais, [
-      { titulo: "Código",       valor: l => l.codigo },
-      { titulo: "Material",     valor: l => l.nome },
-      { titulo: "Seção",        valor: l => l.secao },
-      { titulo: "Total",        valor: l => l.total },
-      { titulo: "Disponíveis",  valor: l => l.disp },
-      { titulo: "Em empenho",   valor: l => l.emUso },
-      { titulo: "Mínimo",       valor: l => l.minimo },  
-            { titulo: "Situação", html: true, valor: l => (l.ativo ? "Ativo" : "Inativo") + (l.baixo ? " " + etiquetaAlerta(l.r) : "") }
+      { titulo: "Material",    valor: l => l.nome },
+      { titulo: "Total",       valor: l => l.total },
+      { titulo: "Disponíveis", valor: l => l.disp },
+      { titulo: "Mínimo",      valor: l => l.minimo },
+      { titulo: "Em empenho",  valor: l => l.emUso },
+      { titulo: "Situação",    valor: l => l.ativo ? "Ativo" : "Inativo" }
     ], linhas);
-
-    mostrarItensEncontrados(texto);
+    const blocoItens = document.getElementById("bloco-busca-itens");
+    if (blocoItens) {
+      blocoItens.hidden = !texto || itensCorrespondentes.length === 0;
+      if (itensCorrespondentes.length) montarTabela(document.getElementById("tabela-busca-itens"), [
+        {titulo:"Patrimônio", valor:i=>i.numeroPatrimonio},
+        {titulo:"Material", valor:i=>i.nomeMaterial},
+        {titulo:"Situação", valor:i=>({DISPONIVEL:"Disponível",EMPENHADO:"Em empenho",AVARIADO:"Avariado",EXTRAVIADO:"Extraviado",INATIVO:"Inativo"}[i.status] || i.status)}
+      ], itensCorrespondentes);
+    }
   }
 
-    // quando o texto bate com um patrimônio, mostra onde o item está
-  function mostrarItensEncontrados(texto) {
-    if (!blocoBuscaItens) return;
+    async function atualizarConsultaMateriais() {
+    if (!autorizacaoAtual) return;
 
-    const achados = texto === "" ? [] : itens.filter(i => i.patrimonio.toLowerCase().includes(texto));
-    blocoBuscaItens.hidden = achados.length === 0;
-    if (achados.length === 0) return;
+    const usuario = usuarioLogado;
+    const versao = ++consultaMateriaisVersao;
 
-    montarTabela(tabelaBuscaItens, [
-      { titulo: "Patrimônio", valor: i => i.patrimonio },
-      { titulo: "Material",   valor: i => nomeDoMaterial(i.codigo) },
-      { titulo: "Situação", html: true, valor: i => etiqueta(situacaoDoItem(i), corDaSituacao(situacaoDoItem(i))) },
-      { titulo: "Com quem",   valor: i => comQuem(i.patrimonio) }
-    ], achados.slice(0, 50));
+    materiaisApi = [];
+    mostrarConsultar();
+    mostrarMateriais();
+    preencherSelectMateriais();
+    mostrarItens();
+
+    try {
+      const dados = await carregarMateriais();
+
+      if (usuario !== usuarioLogado ||
+          versao !== consultaMateriaisVersao) return;
+
+      materiaisApi = dados;
+      materiais.splice(0, materiais.length, ...dados.map(m => ({...m, minimo:m.quantidadeMinima || 0})));
+
+      mostrarConsultar();
+      mostrarMateriais();
+      preencherSelectMateriais();
+      mostrarItens();
+      mostrarInicio();
+
+    } catch (erro) {
+      if (usuario !== usuarioLogado ||
+          versao !== consultaMateriaisVersao) return;
+
+      materiaisApi = [];
+      materiais.splice(0, materiais.length);
+
+      mostrarConsultar();
+      mostrarMateriais();
+      preencherSelectMateriais();
+      mostrarItens();
+
+      console.error("Erro ao consultar materiais:", erro);
+
+      mostrarAviso(
+        "Erro na consulta",
+        "Não foi possível carregar os materiais do servidor."
+      );
+    }
   }
-  
+
   if (buscaTexto) buscaTexto.addEventListener("input", mostrarConsultar);
-  if (buscaSecao) buscaSecao.addEventListener("change", mostrarConsultar);
   if (buscaStatus) buscaStatus.addEventListener("change", mostrarConsultar);
 
+  // =====================================================================
   // REGISTRAR MOVIMENTAÇÃO
+  // =====================================================================
+  const empRecebedor = document.getElementById("emp-recebedor");
   const empEquipe = document.getElementById("emp-equipe");
   const empItem = document.getElementById("emp-item");
   const empLista = document.getElementById("emp-lista");
-  const empMatricula = document.getElementById("emp-matricula");
-  const empPin = document.getElementById("emp-pin");
   const empErro = document.getElementById("emp-erro");
+  const tabelaPendentes = document.getElementById("tabela-pendentes");
   const devEmpenho = document.getElementById("dev-empenho");
   const devItens = document.getElementById("dev-itens");
   const devErro = document.getElementById("dev-erro");
-  const devMatricula = document.getElementById("dev-matricula");
-  const devPin = document.getElementById("dev-pin");
 
-  let rascunho = [];
+  let rascunho = []; // IDs dos itens escolhidos para o novo empenho
+
   function mostrarMensagem(texto, tipo) {
     if (!registrarMsg) return;
     registrarMsg.innerHTML = '<div class="alert alert-' + tipo + ' py-2 mb-0">' + escapar(texto) + "</div>";
   }
 
-  function mostrarRegistrar() {
-    if (!empEquipe) return;
-
-    preencherSelect(empEquipe, "Selecione a equipe",
-      equipes.map(q => ({ valor: q.nome, texto: q.nome })));
-
-    // Itens disponíveis que ainda não estão no rascunho
-    const livres = itensDisponiveis().filter(i => !rascunho.includes(i.patrimonio));
-    preencherSelect(empItem, livres.length ? "Selecione o item" : "Nenhum item disponível",
-      livres.map(i => ({ valor: i.patrimonio, texto: nomeDoMaterial(i.codigo) + " – " + i.patrimonio })));
-
-    mostrarRascunho();
-    mostrarSelectDevolucao();
+  async function atualizarMovimentacoes() {
+  if (!usuarioLogado || !["estoque", "operador"].includes(usuarioLogado.perfil)) {
+    return;
   }
+
+  const usuario = usuarioLogado;
+  const versao = ++consultaMovimentacoesVersao;
+
+  try {
+  const [listaRecebedores, listaEquipes, listaItens, listaCompleta] = await Promise.all([
+    carregarRecebedores(), carregarEquipes(), carregarItens(), carregarTodosEmpenhos()
+  ]);
+
+    if (usuario !== usuarioLogado || versao !== consultaMovimentacoesVersao) {
+      return;
+    }
+
+    recebedoresApi = listaRecebedores;
+    equipesApi = listaEquipes;
+    itensApi = listaItens.todos;
+    itensDisponiveisApi = listaItens.disponiveis;
+    recebedores.splice(0, recebedores.length, ...listaRecebedores.map(r => ({...r, senha: ""})));
+    equipes.splice(0, equipes.length, ...listaEquipes);
+    itens.splice(0, itens.length, ...listaItens.todos.map(i => ({id:i.id, patrimonio:i.numeroPatrimonio, codigo:i.codigoMaterial, ativo:i.status === "DISPONIVEL"})));
+    empenhos = listaCompleta.map(converterEmpenhoApi);
+
+    mostrarRegistrar();
+    mostrarInicio();
+    renderizarHistorico();
+    const telaHistorico = document.getElementById("tela-historico");
+    if (telaHistorico && !telaHistorico.hidden) await carregarHistoricoDevolucoes();
+
+  } catch (erro) {
+    if (usuario !== usuarioLogado || versao !== consultaMovimentacoesVersao) {
+      return;
+    }
+
+    console.error("Erro ao carregar movimentações:", erro);
+
+    mostrarAviso( "Erro na consulta", "Não foi possível carregar as movimentações.");
+  }
+}
+
+function converterEmpenhoApi(e) {
+  const status = {
+    PENDENTE: "Pendente", ABERTO: "Confirmado", DEVOLVIDO_PARCIALMENTE: "Confirmado",
+    ENCERRADO: "Encerrado", EXTRAVIADO: "Encerrado", CANCELADO: "Cancelado"
+  }[e.status] || e.status;
+  return {
+    id: e.id,
+    data: e.dataHora,
+    dataHora: e.dataHora,
+    dataConf: e.confirmadoEm,
+    recebedorId: e.recebedorId,
+    recebedor: (recebedoresApi.find(r => r.id === e.recebedorId) || {}).matricula || "",
+    recebedorNome: e.recebedorNome,
+    equipe: e.equipeNome,
+    observacao: e.observacao || "",
+    status,
+    criadoPor: e.operadorNome,
+    itens: (e.itens || []).map(i => ({
+      id: i.id,
+      itemMaterialId: i.itemMaterialId,
+      patrimonio: i.numeroPatrimonio,
+      codigo: i.codigoMaterial,
+      material: i.nomeMaterial,
+      situacao: i.statusItem === "EXTRAVIADO" || i.situacao === "EXTRAVIADO" ? "Extraviado" :
+        i.statusItem === "AVARIADO" ? "Avariado" :
+        i.situacao === "DEVOLVIDO" ? "Devolvido" : "Em uso",
+      dataDev: i.extraviadoEm || "",
+      dataHoraDev: i.extraviadoEm || ""
+    }))
+  };
+}
+
+  function mostrarRegistrar() {
+  if (!empRecebedor) return;
+
+  preencherSelect(empRecebedor, "Selecione o recebedor", recebedoresApi.filter(r => r.ativo).map(r => ({valor: String(r.id), texto: r.nome + " (" + r.matricula + ")"}))
+  );
+
+  preencherSelect(empEquipe, "Selecione a equipe", equipesApi.filter(q => q.ativo).map(q => ({valor: String(q.id), texto: q.nome}))
+  );
+
+  const livres = itensDisponiveisApi.filter( i => !rascunho.includes(String(i.id)));
+
+  preencherSelect(empItem, livres.length ? "Selecione o item" : "Nenhum item disponível", livres.map(i => ({
+      valor: String(i.id),
+      texto: i.nomeMaterial + " – " + i.numeroPatrimonio}))
+  );
+
+  mostrarRascunho();
+  mostrarPendentes();
+  mostrarSelectDevolucao();
+}
 
   function mostrarRascunho() {
-    let html = "";
-    rascunho.forEach(p => {
-      const it = acharItem(p);
-      html += '<li class="list-group-item d-flex justify-content-between align-items-center">' +
-        "<span>" + escapar(nomeDoMaterial(it ? it.codigo : "") + " – " + p) + "</span>" +
-        botaoAcao("Remover", "btn-outline-danger", "remover-rascunho", p) + "</li>";
+  let html = "";
+
+  rascunho.forEach(id => {
+    const it = itensDisponiveisApi.find( i => String(i.id) === id);
+
+    const descricao = it ? it.nomeMaterial + " – " + it.numeroPatrimonio : "Item não está mais disponível";
+
+    html +=
+      '<li class="list-group-item d-flex justify-content-between align-items-center">' + "<span>" + escapar(descricao) + "</span>" +
+      botaoAcao("Remover", "btn-outline-danger", "remover-rascunho", id) + "</li>";
     });
-    empLista.innerHTML = html;
-  }
+
+  empLista.innerHTML = html;
+}
 
   document.querySelector("[data-action='add-item-empenho']").addEventListener("click", function () {
     empErro.textContent = "";
@@ -843,70 +1023,114 @@ document.addEventListener("DOMContentLoaded", function () {
     mostrarRegistrar();
   });
 
-  // O funcionário se identifica com matrícula e PIN se estiver certo o material é liberado
-  function criarEmpenho() {
+  async function criarEmpenho() {
     empErro.textContent = "";
 
-    const equipe = empEquipe.value;
-    const matricula = empMatricula.value.trim();
-    const pin = empPin.value.trim();
+    const recebedorId = empRecebedor.value;
+    const equipeId = empEquipe.value;
 
+    if (recebedorId === "" || equipeId === "") {
+      empErro.textContent = "Escolha o recebedor e a equipe.";
+      return;
+    }
     if (rascunho.length === 0) {
       empErro.textContent = "Adicione pelo menos um item.";
       return;
     }
-    if (equipe === "") {
-      empErro.textContent = "Escolha a equipe.";
+    if (usuarioLogado.perfil !== "operador") {
+      empErro.textContent = "Somente operador do estoque pode criar empenhos.";
       return;
     }
-    if (matricula === "" || pin === "") {
-      empErro.textContent = "Informe a matrícula e o PIN do funcionário.";
-      return;
+    try {
+      const novo = await requisitarApi("/api/v1/empenhos", "POST", {
+        recebedorId: Number(recebedorId), equipeId: Number(equipeId),
+        itemMaterialIds: rascunho.map(Number), observacao: ""
+      });
+      rascunho = [];
+      await atualizarMovimentacoes();
+      const criado = empenhos.find(e => String(e.id) === String(novo.id)) || converterEmpenhoApi(novo);
+      pedirConfirmacao(criado);
+    } catch (erro) {
+      empErro.textContent = erro.message === "HTTP 409"
+        ? "Um item deixou de estar disponível. Atualize a lista e tente novamente."
+        : "Não foi possível criar o empenho. Confira os dados e tente novamente.";
     }
-
-    const func = funcionarios.find(f => f.matricula === matricula && f.pin === pin);
-    if (!func) {
-      empPin.value = "";
-      empErro.textContent = "Matrícula ou PIN incorretos.";
-      return;
-    }
-    if (!func.ativo) {
-      empPin.value = "";
-      empErro.textContent = "Este funcionário está inativo. Procure o Adm do Sistema.";
-      return;
-    }
-
-    const livres = itensDisponiveis().map(i => i.patrimonio);
-    if (rascunho.some(p => !livres.includes(p))) {
-      empErro.textContent = "Algum item escolhido não está mais disponível. Revise a lista.";
-      return;
-    }
-
-    const novo = {
-      id: proximoId(),
-      data: hojeISO(),
-      dataHora: agoraISO(),       
-      dataConf: hojeISO(),
-      recebedor: func.matricula,
-      recebedorNome: func.nome,
-      equipe: equipe,
-      status: "Confirmado",
-      criadoPor: nomeOperador(),
-      itens: rascunho.map(p => {
-        const it = acharItem(p);
-        return { patrimonio: p, codigo: it.codigo, material: nomeDoMaterial(it.codigo), situacao: "Em uso", dataDev: "" };
-      })
-    };
-    empenhos.push(novo);
-
-    rascunho = [];
-    empMatricula.value = "";
-    empPin.value = "";
-    atualizarTudo();
-    mostrarMensagem("Material liberado para " + func.nome + " (empenho nº " + novo.id + ").", "success");
   }
 
-  // Devolução
+  // --- Empenhos pendentes ---
+  function mostrarPendentes() {
+    if (!tabelaPendentes) return;
+
+    const linhas = empenhos.filter(e => e.status === "Pendente").map(e => [
+      escapar("Nº " + e.id),
+      escapar(formatarData(e.data)),
+      escapar(e.recebedorNome),
+      escapar(e.equipe),
+      escapar(textoItens(e)),
+      usuarioLogado && usuarioLogado.perfil === "operador"
+        ? botaoAcao("Confirmar", "btn-success", "confirmar-empenho", e.id) + botaoAcao("Cancelar", "btn-outline-danger", "cancelar-empenho", e.id)
+        : etiqueta("Aguardando operador", "secondary")
+    ]);
+    montarTabelaGerenciar(tabelaPendentes, ["Empenho", "Data", "Recebedor", "Equipe", "Itens", "Ações"], linhas);
+  }
+
+  function pedirConfirmacao(emp) {
+    const corpo =
+      '<p class="mb-1">Recebedor: <strong>' + escapar(emp.recebedorNome) + "</strong></p>" +
+      '<p class="mb-3">Itens: ' + escapar(textoItens(emp)) + "</p>" +
+      '<div class="mb-2"><label class="form-label" for="conf-pin">PIN do recebedor</label>' +
+      '<input id="conf-pin" type="password" inputmode="numeric" maxlength="6" class="form-control" autocomplete="off"></div>' +
+      '<div class="mb-2"><label class="form-label" for="conf-justificativa">Justificativa</label>' +
+      '<input id="conf-justificativa" maxlength="500" class="form-control" value="Conferência presencial"></div>' +
+      '<p id="conf-erro" class="text-danger small mb-0"></p>';
+
+    abrirModal("Confirmar empenho nº " + emp.id, corpo, [
+      { texto: "Cancelar", classe: "btn-outline-secondary" },
+      {
+        texto: "Confirmar recebimento",
+        classe: "btn-success",
+        manter: true,
+        aoClicar: async function () {
+          const pin = document.getElementById("conf-pin").value.trim();
+          const justificativa = document.getElementById("conf-justificativa").value.trim();
+          const erro = document.getElementById("conf-erro");
+          if (!/^[0-9]{6}$/.test(pin) || !justificativa) {
+            erro.textContent = "Informe o PIN de seis dígitos e a justificativa.";
+            return;
+          }
+          try {
+            const resultado = await requisitarApi("/api/v1/empenhos/" + emp.id + "/confirmacao", "POST", {pin, justificativa});
+            if (!resultado.confirmado) { erro.textContent = "PIN incorreto ou recebedor temporariamente bloqueado."; return; }
+            fecharModal();
+            await atualizarMovimentacoes();
+            mostrarMensagem("Empenho nº " + emp.id + " confirmado por PIN.", "success");
+          } catch (erroApi) { erro.textContent = "Não foi possível confirmar o empenho."; }
+        }
+      }
+    ]);
+  }
+
+  tabelaPendentes.addEventListener("click", function (e) {
+    const acao = e.target.getAttribute("data-acao");
+    const emp = acharEmpenho(e.target.getAttribute("data-id"));
+    if (!acao || !emp) return;
+
+    if (acao === "confirmar-empenho") pedirConfirmacao(emp);
+
+    if (acao === "cancelar-empenho") {
+      confirmarAcao("Cancelar empenho",
+        "Cancelar o empenho nº " + emp.id + "? Os itens voltam a ficar disponíveis.",
+        async function () {
+          try {
+            await requisitarApi("/api/v1/empenhos/" + emp.id + "/cancelamento", "POST");
+            await atualizarMovimentacoes();
+            mostrarMensagem("Empenho nº " + emp.id + " cancelado.", "warning");
+          } catch (erroApi) { mostrarAviso("Falha ao cancelar", "O empenho não pôde ser cancelado."); }
+        });
+    }
+  });
+
+  // --- Devolução ---
   function empenhosComPendencia() {
     return empenhos.filter(e => e.status === "Confirmado" && e.itens.some(i => i.situacao === "Em uso"));
   }
@@ -931,11 +1155,10 @@ document.addEventListener("DOMContentLoaded", function () {
     emp.itens.filter(i => i.situacao === "Em uso").forEach(i => {
       html += '<div class="row g-2 align-items-center mb-2">' +
         '<div class="col-md-6">' + escapar(i.material + " – " + i.patrimonio) + "</div>" +
-        '<div class="col-md-4"><select class="form-select form-select-sm dev-cond" data-pat="' + escaparAttr(i.patrimonio) + '">' +
+        '<div class="col-md-4"><select class="form-select form-select-sm dev-cond" data-item-empenho-id="' + escaparAttr(i.id) + '">' +
         '<option value="">Ainda não devolvido</option>' +
         '<option value="Devolvido">Devolvido em bom estado</option>' +
         '<option value="Avariado">Avariado</option>' +
-        '<option value="Extraviado">Extraviado</option>' +
         "</select></div></div>";
     });
     devItens.innerHTML = html;
@@ -943,98 +1166,102 @@ document.addEventListener("DOMContentLoaded", function () {
 
   if (devEmpenho) devEmpenho.addEventListener("change", mostrarItensDevolucao);
 
-  // O funcionário que retirou o material se identifica com matrícula e PIN para devolver
-  function registrarDevolucao() {
+  async function registrarDevolucao() {
     devErro.textContent = "";
+    if (usuarioLogado.perfil !== "operador") {
+      devErro.textContent = "Somente operador do estoque pode registrar devoluções.";
+      return;
+    }
 
     const emp = acharEmpenho(devEmpenho.value);
     if (!emp) {
       devErro.textContent = "Escolha um empenho.";
       return;
     }
-
     const escolhas = [];
     devItens.querySelectorAll(".dev-cond").forEach(sel => {
-      if (sel.value !== "") escolhas.push({ pat: sel.getAttribute("data-pat"), situacao: sel.value });
+      if (sel.value !== "") escolhas.push({ itemEmpenhoId: Number(sel.getAttribute("data-item-empenho-id")), condicao: sel.value });
     });
     if (escolhas.length === 0) {
       devErro.textContent = "Escolha a condição de pelo menos um item.";
       return;
     }
-
-    const matricula = devMatricula.value.trim();
-    const pin = devPin.value.trim();
-    if (matricula === "" || pin === "") {
-      devErro.textContent = "Informe a matrícula e o PIN do funcionário.";
-      return;
+    try {
+      await requisitarApi("/api/v1/empenhos/" + emp.id + "/devolucoes", "POST", {
+        devolvidoPorId: emp.recebedorId,
+        itens: escolhas.map(c => ({itemEmpenhoId:c.itemEmpenhoId, condicao:c.condicao === "Devolvido" ? "BOM" : "AVARIADO"})),
+        observacao: ""
+      });
+      await atualizarMovimentacoes();
+      mostrarMensagem("Devolução registrada no empenho nº " + emp.id + ".", "success");
+    } catch (erroApi) {
+      devErro.textContent = "Não foi possível registrar a devolução. Atualize os dados e tente novamente.";
     }
-
-    const func = funcionarios.find(f => f.matricula === matricula && f.pin === pin);
-    if (!func) {
-      devPin.value = "";
-      devErro.textContent = "Matrícula ou PIN incorretos.";
-      return;
-    }
-    if (func.matricula !== emp.recebedor) {
-      devPin.value = "";
-      devErro.textContent = "Esta matrícula não é a do funcionário que retirou este empenho.";
-      return;
-    }
-
-    escolhas.forEach(c => resolverItem(emp, c.pat, c.situacao));
-    devMatricula.value = "";
-    devPin.value = "";
-    atualizarTudo();
-    mostrarMensagem(
-      emp.status === "Encerrado"
-        ? "Devolução registrada por " + func.nome + ". O empenho nº " + emp.id + " foi encerrado."
-        : "Devolução registrada por " + func.nome + ". Ainda há itens em aberto no empenho nº " + emp.id + ".",
-      "success");
   }
 
   document.querySelector("[data-action='criar-empenho']").addEventListener("click", criarEmpenho);
   document.querySelector("[data-action='registrar-devolucao']").addEventListener("click", registrarDevolucao);
 
-
+  // =====================================================================
   // HISTÓRICO
+  // =====================================================================
   const histTipo = document.getElementById("hist-tipo");
   const histRecebedor = document.getElementById("hist-recebedor");
   const tabelaHistorico = document.getElementById("tabela-historico");
-  const histDe = document.getElementById("hist-de");                  
-  const histAte = document.getElementById("hist-ate");                
-  const histPaginacao = document.getElementById("hist-paginacao");    
-  const histInfo = document.getElementById("hist-info");             
-  const botaoLimparHistorico = document.querySelector("[data-action='limpar-historico']");  
+  const histDe = document.getElementById("hist-de");
+  const histAte = document.getElementById("hist-ate");
+  const histInfo = document.getElementById("hist-info");
+  const histPaginacao = document.getElementById("hist-paginacao");
+  const HIST_POR_PAGINA = 10;
+  let histPagina = 1;
 
-  const HIST_POR_PAGINA = 10;   
-  let histPagina = 1;           
-
-    function eventosHistorico() {
+  function eventosHistorico() {
     const ev = [];
     empenhos.forEach(e => {
       ev.push({
-        data: e.data, tipo: "Empenho", itens: textoItens(e), equipe: e.equipe,
-        recebedor: e.recebedorNome, recebMat: e.recebedor, status: e.status,
-        dataHora: e.dataHora || e.data,           
-        operador: e.criadoPor || "—"             
-      });
-      e.itens.forEach(i => {
-        if (i.dataDev && ["Devolvido", "Avariado", "Extraviado"].includes(i.situacao)) {
-          ev.push({
-            data: i.dataDev, tipo: "Devolução", itens: i.material + " (" + i.patrimonio + ")",
-            equipe: e.equipe, recebedor: e.recebedorNome, recebMat: e.recebedor,
-            status: i.situacao === "Devolvido" ? "Bom estado" : i.situacao,
-            dataHora: i.dataHoraDev || i.dataDev, 
-            operador: i.devPor || "—"              
-          });
-        }
+        data: e.data, dataHora: e.dataHora || e.data, operador:e.criadoPor || "—", tipo: "Empenho", empenho:e.id, itens: textoItens(e), equipe: e.equipe,
+        recebedor: e.recebedorNome, recebMat: e.recebedor, status: e.status, observacao: e.observacao || ""
       });
     });
-    // mais recentes primeiro 
-    return ev.reverse().sort((a, b) => b.dataHora.localeCompare(a.dataHora));
+    devolucoesApi.forEach(d => ev.push(d));
+    return ev.sort((a, b) => new Date(b.dataHora || b.data) - new Date(a.dataHora || a.data));
   }
 
-    function renderizarHistorico() {
+  async function carregarHistoricoDevolucoes() {
+    const usuario = usuarioLogado;
+    try {
+      const devolucoes = await requisitarApi("/api/v1/empenhos/devolucoes");
+      if (usuario !== usuarioLogado) return;
+      devolucoesApi = devolucoes.map(d => {
+        const empenho = empenhos.find(e => String(e.id) === String(d.empenhoId));
+        const itensDevolvidos = d.itens || [];
+        const condicoes = [...new Set(itensDevolvidos.map(i => i.condicao === "BOM" ? "Bom estado" : "Avariado"))];
+        return {
+          data: d.dataHora,
+          dataHora: d.dataHora,
+          tipo: "Devolução",
+          empenho: d.empenhoId,
+          itens: itensDevolvidos.map(i => {
+            const itemEmpenhado = empenho && empenho.itens.find(item => String(item.id) === String(i.itemEmpenhoId));
+            const nomeMaterial = itemEmpenhado ? itemEmpenhado.material + " — " : "";
+            return nomeMaterial + i.numeroPatrimonio + " (" + (i.condicao === "BOM" ? "Bom estado" : "Avariado") + ")";
+          }).join(", "),
+          equipe: empenho ? empenho.equipe : "—",
+          recebedor: d.devolvidoPorNome || (empenho && empenho.recebedorNome) || "—",
+          recebMat: empenho ? empenho.recebedor : "",
+          status: condicoes.join(", ") || "—",
+          operador: d.registradoPorNome || "—",
+          observacao: d.observacao || "",
+          itemEmpenhoIds: itensDevolvidos.map(i => i.itemEmpenhoId)
+        };
+      });
+      renderizarHistorico();
+    } catch (erro) {
+      if (usuario === usuarioLogado) mostrarAviso("Falha no histórico", "Não foi possível carregar todas as devoluções.");
+    }
+  }
+
+  function renderizarHistorico() {
     if (!tabelaHistorico) return;
 
     const todos = eventosHistorico();
@@ -1046,104 +1273,47 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const tipo = histTipo.value;
     const recebedor = histRecebedor.value;
-    const de = histDe.value;    
-    const ate = histAte.value;   
 
     const filtradas = todos.filter(ev =>
       (tipo === "" || ev.tipo === tipo) &&
       (recebedor === "" || ev.recebMat === recebedor) &&
-      dentroDoPeriodo(ev.data, de, ate)          
+      (!histDe.value || String(ev.dataHora || ev.data).slice(0, 10) >= histDe.value) &&
+      (!histAte.value || String(ev.dataHora || ev.data).slice(0, 10) <= histAte.value)
     );
 
-    // mostra só a página atual
     const totalPaginas = Math.max(1, Math.ceil(filtradas.length / HIST_POR_PAGINA));
-    if (histPagina > totalPaginas) histPagina = totalPaginas;
-    if (histPagina < 1) histPagina = 1;
+    histPagina = Math.min(Math.max(histPagina, 1), totalPaginas);
     const inicio = (histPagina - 1) * HIST_POR_PAGINA;
-    const daPagina = filtradas.slice(inicio, inicio + HIST_POR_PAGINA);
-    
+    const naPagina = filtradas.slice(inicio, inicio + HIST_POR_PAGINA);
+
     montarTabela(tabelaHistorico, [
-      { titulo: "Data/Hora",  valor: ev => formatarDataHora(ev.dataHora) },   
-      { titulo: "Tipo",       valor: ev => ev.tipo },
-      { titulo: "Itens",      valor: ev => ev.itens },
-      { titulo: "Equipe",     valor: ev => ev.equipe },
-      { titulo: "Recebedor",  valor: ev => ev.recebedor },
-      { titulo: "Operador",   valor: ev => ev.operador },                     
-      { titulo: "Situação",   valor: ev => ev.status }
-    ], daPagina);   
-
-    desenharPaginacao(totalPaginas, filtradas.length, inicio, daPagina.length);   
-  }
-
-    // botões Anterior / 1 2 3 / Próxima
-  function desenharPaginacao(totalPaginas, totalRegistros, inicio, naPagina) {
-    if (!histPaginacao) return;
-
-    if (totalRegistros === 0) {
-      histPaginacao.innerHTML = "";
-      histInfo.textContent = "";
-      return;
+      { titulo: "Data/Hora", valor: ev => formatarDataHora(ev.dataHora || ev.data) },
+      { titulo: "Tipo",      valor: ev => ev.tipo },
+      { titulo: "Itens",     valor: ev => ev.itens },
+      { titulo: "Equipe",    valor: ev => ev.equipe },
+      { titulo: "Recebedor", valor: ev => ev.recebedor },
+      { titulo: "Operador",  valor: ev => ev.operador || "—" },
+      { titulo: "Situação",  valor: ev => ev.status }
+    ], naPagina);
+    if (histInfo) histInfo.textContent = filtradas.length ? `Mostrando ${inicio + 1} a ${inicio + naPagina.length} de ${filtradas.length}` : "";
+    if (histPaginacao) {
+      histPaginacao.innerHTML = totalPaginas > 1 ? `<li class="page-item${histPagina === 1 ? " disabled" : ""}"><button type="button" class="page-link" data-pag="${histPagina - 1}">Anterior</button></li><li class="page-item disabled"><span class="page-link">${histPagina} / ${totalPaginas}</span></li><li class="page-item${histPagina === totalPaginas ? " disabled" : ""}"><button type="button" class="page-link" data-pag="${histPagina + 1}">Próxima</button></li>` : "";
     }
-
-    histInfo.textContent = "Mostrando " + (inicio + 1) + " a " + (inicio + naPagina) + " de " + totalRegistros + " registros";
-
-    // mostra no máximo 5 números de página, em volta da página atual
-    let primeira = Math.max(1, histPagina - 2);
-    let ultima = Math.min(totalPaginas, histPagina + 2);
-
-    let html = '<li class="page-item' + (histPagina === 1 ? " disabled" : "") + '">' +
-      '<button type="button" class="page-link" data-pag="' + (histPagina - 1) + '">Anterior</button></li>';
-
-    for (let p = primeira; p <= ultima; p++) {
-      html += '<li class="page-item' + (p === histPagina ? " active" : "") + '">' +
-        '<button type="button" class="page-link" data-pag="' + p + '">' + p + "</button></li>";
-    }
-
-    html += '<li class="page-item' + (histPagina === totalPaginas ? " disabled" : "") + '">' +
-      '<button type="button" class="page-link" data-pag="' + (histPagina + 1) + '">Próxima</button></li>';
-
-    histPaginacao.innerHTML = html;
   }
 
-  if (histPaginacao) {
-    histPaginacao.addEventListener("click", function (e) {
-      const botao = e.target.closest("[data-pag]");
-      if (!botao) return;
+  [histTipo, histRecebedor, histDe, histAte].forEach(campo => { if (campo) campo.addEventListener("change", () => { histPagina = 1; renderizarHistorico(); }); });
+  if (histPaginacao) histPaginacao.addEventListener("click", e => { const botao = e.target.closest("[data-pag]"); if (botao) { histPagina = Number(botao.dataset.pag); renderizarHistorico(); } });
+  const limparHistorico = document.querySelector("[data-action='limpar-historico']");
+  if (limparHistorico) limparHistorico.addEventListener("click", () => { histTipo.value = ""; histRecebedor.value = ""; histDe.value = ""; histAte.value = ""; histPagina = 1; renderizarHistorico(); });
 
-      histPagina = Number(botao.getAttribute("data-pag"));
-      renderizarHistorico();
-    });
-  }
-  
-    // Quando qualquer filtro muda, volta para a página 1
-  function aplicarFiltroHistorico() {
-    histPagina = 1;
-    renderizarHistorico();
-  }
-
-  [histTipo, histRecebedor, histDe, histAte].forEach(campo => {   
-    if (campo) campo.addEventListener("change", aplicarFiltroHistorico);
-  });
-
-  // botão Limpar filtros
-  if (botaoLimparHistorico) {
-    botaoLimparHistorico.addEventListener("click", function () {
-      histTipo.value = "";
-      histRecebedor.value = "";
-      histDe.value = "";
-      histAte.value = "";
-      aplicarFiltroHistorico();
-    });
-  }
-  
-  // ao clicar numa linha do histórico, mostra os dados dela
+  // Detalhes: ao clicar numa linha do histórico, mostra os dados dela
   if (tabelaHistorico) {
     tabelaHistorico.addEventListener("click", function (e) {
       const linha = e.target.closest("tbody tr");
       if (!linha) return;
 
       const celulas = linha.querySelectorAll("td");
-      if (celulas.length < 7) return;
+      if (celulas.length < 6) return;
 
       const rotulos = ["Data/Hora", "Tipo", "Itens", "Equipe", "Recebedor", "Operador", "Situação"];
       let html = '<dl class="row mb-0">';
@@ -1159,25 +1329,24 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-
+  // =====================================================================
   // RELATÓRIOS
-
+  // =====================================================================
   const relTipo = document.getElementById("rel-tipo");
   const tabelaRelatorio = document.getElementById("tabela-relatorio");
   const botaoGerar = document.querySelector("[data-action='gerar-relatorio']");
   const botaoImprimir = document.querySelector("[data-action='imprimir']");
-  const relDe = document.getElementById("rel-de");                
-  const relAte = document.getElementById("rel-ate");               
-  const relCabecalho = document.getElementById("rel-cabecalho");   
+  const relDe = document.getElementById("rel-de");
+  const relAte = document.getElementById("rel-ate");
+  const relCabecalho = document.getElementById("rel-cabecalho");
 
   const colunasItens = [
-    { titulo: "Data/Hora",   valor: l => formatarDataHora(l.dataHora) },
-    { titulo: "Empenho",     valor: l => "Nº " + l.empenho },
-    { titulo: "Recebedor",   valor: l => l.recebedor },
-    { titulo: "Equipe",      valor: l => l.equipe },
-    { titulo: "Material",    valor: l => l.material },
-    { titulo: "Patrimônio",  valor: l => l.patrimonio },
-    { titulo: "Operador",    valor: l => l.operador }                
+    { titulo: "Data/Hora",  valor: l => formatarDataHora(l.dataHora || l.data) },
+    { titulo: "Empenho",    valor: l => "Nº " + l.empenho },
+    { titulo: "Recebedor",  valor: l => l.recebedor },
+    { titulo: "Equipe",     valor: l => l.equipe },
+    { titulo: "Material",   valor: l => l.material },
+    { titulo: "Patrimônio", valor: l => l.patrimonio }
   ];
 
   function contarOcorrencias(codigo, situacao) {
@@ -1188,60 +1357,58 @@ document.addEventListener("DOMContentLoaded", function () {
     return n;
   }
 
-    function gerarRelatorio() {
+  function gerarRelatorio() {
     if (!tabelaRelatorio || !relTipo) return;
 
-    // período escolhido vale para os relatórios de itens
-    const de = relDe.value;
-    const ate = relAte.value;
-    const tipo = relTipo.value;
-    const comPeriodo = tipo !== "estoque" && tipo !== "baixo";
-    const noPeriodo = lista => lista.filter(l => dentroDoPeriodo(l.data, de, ate));
+    const de = relDe ? relDe.value : "";
+    const ate = relAte ? relAte.value : "";
+    const filtrarPeriodo = lista => lista.filter(l => {
+      const data = String(l.dataHora || l.data || "").slice(0, 10);
+      return (!de || data >= de) && (!ate || data <= ate);
+    });
+    if (relCabecalho) relCabecalho.textContent = relTipo.value === "estoque"
+      ? "Posição atual do estoque"
+      : "Período: " + (de ? formatarData(de) : "início") + " a " + (ate ? formatarData(ate) : "hoje");
 
-    const titulos = {
-      abertos: "Empenhos em aberto",
-      extraviados: "Itens extraviados",
-      avariados: "Itens avariados",
-      estoque: "Estoque por material",
-      baixo: "Materiais com estoque baixo"
-    };
-
-    let textoPeriodo = "";
-    if (de !== "" || ate !== "") {
-      textoPeriodo = comPeriodo
-        ? "Período: " + (de ? formatarData(de) : "início") + " a " + (ate ? formatarData(ate) : "hoje") + " · "
-        : "(este relatório mostra a situação atual; o período não se aplica) · ";
-    }
-    relCabecalho.innerHTML = '<h3 class="h5 mb-1">' + escapar(titulos[tipo]) + "</h3>" +
-      '<p class="text-body-secondary small mb-0">' + escapar(textoPeriodo) +
-      "Gerado em " + escapar(formatarDataHora(agoraISO())) + " por " + escapar(nomeOperador()) + "</p>";
-  
-
-    switch (tipo) {
-      case "abertos":
-        montarTabela(tabelaRelatorio, colunasItens, noPeriodo(listarItens("Em uso")));   
+    switch (relTipo.value) {
+      case "movimentacoes": {
+        const colunasMovimentacoes = [
+          { titulo: "Data/Hora", valor: l => formatarDataHora(l.dataHora || l.data) },
+          { titulo: "Movimentação", valor: l => l.tipo },
+          { titulo: "Empenho", valor: l => "Nº " + l.empenho },
+          { titulo: "Recebedor", valor: l => l.recebedor },
+          { titulo: "Equipe", valor: l => l.equipe },
+          { titulo: "Itens", valor: l => l.itens },
+          { titulo: "Registrado por", valor: l => l.operador },
+          { titulo: "Situação", valor: l => l.status },
+          { titulo: "Observação", valor: l => l.observacao }
+        ];
+        montarTabela(tabelaRelatorio, colunasMovimentacoes, filtrarPeriodo(eventosHistorico()));
         break;
+      }
 
       case "extraviados":
-        montarTabela(tabelaRelatorio, colunasItens, noPeriodo(listarItens("Extraviado")));  
+        montarTabela(tabelaRelatorio, colunasItens, filtrarPeriodo(listarItens("Extraviado")));
         break;
 
       case "avariados":
-        montarTabela(tabelaRelatorio, colunasItens, noPeriodo(listarItens("Avariado")));   
+        montarTabela(tabelaRelatorio, colunasItens, filtrarPeriodo(listarItens("Avariado")));
         break;
 
       case "estoque": {
+        const disponiveis = itensDisponiveis();
         const linhas = materiais.map(m => {
-          const r = resumoMaterial(m);  
+          const meus = itens.filter(i => i.codigo === m.codigo);
+          const disp = disponiveis.filter(i => i.codigo === m.codigo).length;
+          const emUso = meus.filter(i => itemEmUso(i.patrimonio)).length;
           return {
             material: m.nome,
-            total: r.total,
-            disp: r.disp,
-            emUso: r.emUso,
-            inativos: r.total - r.disp - r.emUso,
+            total: meus.length,
+            disp: disp,
+            emUso: emUso,
+            inativos: meus.length - disp - emUso,
             avariados: contarOcorrencias(m.codigo, "Avariado"),
-            extraviados: contarOcorrencias(m.codigo, "Extraviado"),
-            r: r                       
+            extraviados: contarOcorrencias(m.codigo, "Extraviado")
           };
         });
         montarTabela(tabelaRelatorio, [
@@ -1251,24 +1418,7 @@ document.addEventListener("DOMContentLoaded", function () {
           { titulo: "Em empenho",   valor: x => x.emUso },
           { titulo: "Inativos",     valor: x => x.inativos },
           { titulo: "Avariados",    valor: x => x.avariados },
-          { titulo: "Extraviados",  valor: x => x.extraviados },
-          { titulo: "Mínimo",       valor: x => x.r.minimo },                                              
-          { titulo: "Alerta", html: true, valor: x => (x.r.baixo ? etiquetaAlerta(x.r) : "OK") }           
-        ], linhas);
-        break;
-      }
-
-      // relatório só com os materiais em alerta
-      case "baixo": {
-        const linhas = materiaisComAlerta().map(x => ({
-          material: x.m.nome, secao: x.m.secao, disp: x.r.disp, minimo: x.r.minimo, r: x.r
-        }));
-        montarTabela(tabelaRelatorio, [
-          { titulo: "Material",     valor: x => x.material },
-          { titulo: "Seção",        valor: x => x.secao },
-          { titulo: "Disponíveis",  valor: x => x.disp },
-          { titulo: "Mínimo",       valor: x => x.minimo },
-          { titulo: "Alerta", html: true, valor: x => etiquetaAlerta(x.r) }
+          { titulo: "Extraviados",  valor: x => x.extraviados }
         ], linhas);
         break;
       }
@@ -1278,270 +1428,879 @@ document.addEventListener("DOMContentLoaded", function () {
   if (botaoGerar) botaoGerar.addEventListener("click", gerarRelatorio);
   if (botaoImprimir) botaoImprimir.addEventListener("click", function () { window.print(); });
 
+  // =====================================================================
   // GERENCIAR MATERIAIS
-  // ABA MATERIAIS
-  const matCodigo = document.getElementById("mat-codigo");
+  // =====================================================================
+
+  // ---------- ABA MATERIAIS ----------
   const matNome = document.getElementById("mat-nome");
-  const matSecao = document.getElementById("mat-secao");
+  const matMinimo = document.getElementById("mat-minimo");
   const matErro = document.getElementById("mat-erro");
-  const matMinimo = document.getElementById("mat-minimo");                 
-  const matModo = document.getElementById("mat-modo");                     
-  const botaoSalvarMaterial = document.getElementById("mat-salvar");       
-  const botaoCancelarMaterial = document.getElementById("mat-cancelar");  
   const tabelaGerMateriais = document.getElementById("tabela-gerenciar-materiais");
 
-  let codigoEmEdicao = "";
+  let idEmEdicao = null;
+  let salvandoMaterial = false;
 
-  function mostrarMateriais() {
+    function mostrarMateriais() {
     if (!tabelaGerMateriais) return;
 
-    const linhas = [];
-    for (let i = 0; i < materiais.length; i++) {
-      const m = materiais[i];
-      const r = resumoMaterial(m); 
-      const situacao = (m.ativo ? "Ativo" : "Inativo") + (r.baixo ? " " + etiquetaAlerta(r) : ""); 
-      const textoInativar = m.ativo ? "Inativar" : "Reativar";
+    const linhas = materiaisApi.map(m => [
+      escapar(m.nome),
+      String(m.quantidadeMinima || 0),
+      m.ativo ? "Ativo" : "Inativo",
 
-      linhas.push([
-        escapar(m.codigo),
-        escapar(m.nome),
-        escapar(m.secao),
-        r.disp + " / " + r.total,  
-        r.minimo,                   
-        situacao,
-        botaoAcao("Editar", "btn-outline-primary", "editar-material", m.codigo) +
-        botaoAcao(textoInativar, "btn-outline-secondary", "ativar-material", m.codigo)
-      ]);
-    }
-    montarTabelaGerenciar(tabelaGerMateriais,
-      ["Código", "Material", "Seção", "Disp. / Total", "Mínimo", "Situação", "Ações"], linhas); 
+      m.ativo
+        ? botaoAcao(
+            "Editar",
+            "btn-outline-primary",
+            "editar-material",
+            m.id
+          ) +
+          botaoAcao(
+            "Inativar",
+            "btn-outline-secondary",
+            "ativar-material",
+            m.id
+          )
+        : "—"
+    ]);
+
+    montarTabelaGerenciar(
+      tabelaGerMateriais,
+      ["Material", "Mínimo", "Situação", "Ações"],
+      linhas
+    );
   }
 
-    // volta o formulário ao estado de novo material
-  function limparFormularioMaterial() {
-    codigoEmEdicao = "";
-    matCodigo.value = "";
-    matCodigo.readOnly = false;
-    matNome.value = "";
-    matSecao.value = "";
-    matMinimo.value = "";                              
-    matErro.textContent = "";
-    matModo.hidden = true;
-    matModo.textContent = "";
-    botaoCancelarMaterial.hidden = true;
-    botaoSalvarMaterial.textContent = "Salvar material";
-  }
+    async function salvarMaterial() {
+    if (!usuarioLogado ||
+        usuarioLogado.perfil !== "estoque" ||
+        salvandoMaterial) return;
 
-  function iniciarEdicaoMaterial(m) {
-    codigoEmEdicao = m.codigo;
-    matCodigo.value = m.codigo;
-    matCodigo.readOnly = true;
-    matNome.value = m.nome;
-    matSecao.value = m.secao;
-    matMinimo.value = Number(m.minimo) || 0;         
-    matErro.textContent = "";
-    matModo.textContent = "Editando o material " + m.codigo + ". Salve para gravar ou cancele a edição.";
-    matModo.hidden = false;
-    botaoCancelarMaterial.hidden = false;
-    botaoSalvarMaterial.textContent = "Salvar alterações";
-    matNome.focus();
-  }
-
-  if (botaoCancelarMaterial) botaoCancelarMaterial.addEventListener("click", limparFormularioMaterial);
-  
-    function salvarMaterial() {
     matErro.textContent = "";
 
-    const codigo = matCodigo.value.trim();
     const nome = matNome.value.trim();
-    const secao = matSecao.value.trim();
+    const minimo = Number(matMinimo.value || 0);
 
-    if (codigo === "" || nome === "" || secao === "") {
-      matErro.textContent = "Preencha código, nome e seção.";
+    if (!nome || !Number.isInteger(minimo) || minimo < 0) {
+      matErro.textContent = "Informe o nome do material e um mínimo válido.";
       return;
     }
 
-    // estoque mínimo vazio vale 0 = sem alerta
-    const minimo = matMinimo.value.trim() === "" ? 0 : Number(matMinimo.value);
-    if (!Number.isInteger(minimo) || minimo < 0) {
-      matErro.textContent = "O estoque mínimo deve ser um número inteiro maior ou igual a zero.";
+    if (nome.length > 120) {
+      matErro.textContent = "O nome do material deve ter até 120 caracteres.";
       return;
     }
-    
-    if (codigoEmEdicao !== "") {
-      const m = acharMaterial(codigoEmEdicao);
-      if (m) {
-        m.nome = nome;
-        m.secao = secao;
-        m.minimo = minimo;  
-      }
-    } else {
-      if (acharMaterial(codigo)) {
-        matErro.textContent = "Já existe um material com esse código.";
-        return;
-      }
-      materiais.push({ codigo: codigo, nome: nome, secao: secao, minimo: minimo, ativo: true });  
-    }
 
-    limparFormularioMaterial();   
-    atualizarTudo();
+    const usuario = usuarioLogado;
+    const dados = { nome, quantidadeMinima:minimo };
+    const editando = idEmEdicao !== null;
+
+    salvandoMaterial = true;
+
+    try {
+      if (editando) {
+        await requisitarApi(
+          "/api/v1/materiais/" + idEmEdicao,
+          "PUT",
+          dados
+        );
+      } else {
+        await requisitarApi(
+          "/api/v1/materiais",
+          "POST",
+          dados
+        );
+      }
+
+      if (usuario !== usuarioLogado) return;
+
+      limparFormularioMaterial();
+
+      await atualizarConsultaMateriais();
+
+    } catch (erro) {
+      if (usuario !== usuarioLogado) return;
+
+      matErro.textContent = "Não foi possível salvar o material.";
+
+      console.error("Erro ao salvar material:", erro);
+
+    } finally {
+      salvandoMaterial = false;
+    }
   }
 
-  if (tabelaGerMateriais) {
-    tabelaGerMateriais.addEventListener("click", function (e) {
-      const acao = e.target.getAttribute("data-acao");
-      const codigo = e.target.getAttribute("data-id");
-      if (!acao) return;
+    function limparFormularioMaterial() {
+    idEmEdicao = null;
+    matNome.value = "";
+    matMinimo.value = "0";
+    matErro.textContent = "";
+  }
 
-      const m = acharMaterial(codigo);
-      if (!m) return;
+    if (tabelaGerMateriais) {
+    tabelaGerMateriais.addEventListener(
+      "click",
+      async function (e) {
 
-            if (acao === "editar-material") {
-        iniciarEdicaoMaterial(m);  
+        if (!usuarioLogado ||
+            usuarioLogado.perfil !== "estoque" ||
+            salvandoMaterial) return;
+
+        const acao = e.target.getAttribute("data-acao");
+        const id = e.target.getAttribute("data-id");
+
+        if (!acao || !id) return;
+
+        const m = materiaisApi.find(
+          material => String(material.id) === id
+        );
+
+        if (!m || !m.ativo) return;
+
+        if (acao === "editar-material") {
+          idEmEdicao = m.id;
+
+          matNome.value = m.nome;
+          matMinimo.value = m.quantidadeMinima || 0;
+          matErro.textContent = "";
+          matNome.focus();
+        }
+
+        if (acao === "ativar-material") {
+          const confirmou = window.confirm(
+            "Deseja realmente inativar este material?"
+          );
+
+          if (!confirmou) return;
+
+          const usuario = usuarioLogado;
+          salvandoMaterial = true;
+
+          try {
+            await requisitarApi(
+              "/api/v1/materiais/" + m.id + "/inativacao",
+              "PATCH"
+            );
+
+            if (usuario !== usuarioLogado) return;
+
+            limparFormularioMaterial();
+            await atualizarConsultaMateriais();
+            if (usuario !== usuarioLogado) return;
+            await atualizarConsultaItens();
+
+          } catch (erro) {
+            if (usuario !== usuarioLogado) return;
+
+            console.error("Erro ao inativar:", erro);
+
+            mostrarAviso(
+              "Erro na inativação",
+              erro.message === "HTTP 409"
+                ? "Verifique se existem empenhos pendentes."
+                : "Não foi possível inativar o material."
+            );
+
+          } finally {
+            salvandoMaterial = false;
+          }
+        }
       }
-      if (acao === "ativar-material") {
-        m.ativo = !m.ativo;
-        atualizarTudo();
-      }
-    });
+    );
   }
   document.querySelector("[data-action='salvar-material']").addEventListener("click", salvarMaterial);
 
-  // ABA ITENS
+  // ---------- ABA ITENS ----------
   const itemMaterial = document.getElementById("item-material");
   const itemPatrimonio = document.getElementById("item-patrimonio");
   const itemErro = document.getElementById("item-erro");
   const tabelaGerItens = document.getElementById("tabela-gerenciar-itens");
 
   // Select só com materiais ativos
-  function preencherSelectMateriais() {
+    function preencherSelectMateriais() {
     if (!itemMaterial) return;
 
-    const selecionado = itemMaterial.value;
-    let html = "";
+    const ativos = materiaisApi.filter(m => m.ativo);
 
-    for (let i = 0; i < materiais.length; i++) {
-      if (materiais[i].ativo) {
-        html += '<option value="' + escaparAttr(materiais[i].codigo) + '">' +
-          escapar(materiais[i].codigo + " – " + materiais[i].nome) + "</option>";
-      }
-    }
-    if (html === "") {
-      html = '<option value="">Cadastre um material primeiro</option>';
-    }
-    itemMaterial.innerHTML = html;
-    if (selecionado !== "") itemMaterial.value = selecionado;
+    preencherSelect(
+      itemMaterial,
+      ativos.length
+        ? "Selecione o material"
+        : "Nenhum material ativo disponível",
+      ativos.map(m => ({
+        valor: String(m.id),
+        texto: m.nome
+      }))
+    );
   }
 
     function mostrarItens() {
     if (!tabelaGerItens) return;
 
-    const linhas = [];
-    for (let i = 0; i < itens.length; i++) {
-      const it = itens[i];
-      const situacao = situacaoDoItem(it);  
-      let acao;
-      if (situacao === "Em empenho") {
-        acao = '<span class="text-body-secondary small">—</span>';
-      } else {
-        acao = botaoAcao(it.ativo ? "Inativar" : "Liberar", "btn-outline-secondary", "ativar-item", it.patrimonio);
+    const statusItens = {
+      DISPONIVEL: "Disponível",
+      EMPENHADO: "Em empenho",
+      AVARIADO: "Avariado",
+      EXTRAVIADO: "Extraviado",
+      INATIVO: "Inativo"
+    };
+
+    const linhas = itensApi.map(it => {
+
+      const livre = itensDisponiveisApi.some(
+        i => i.id === it.id
+      );
+
+      const material = materiaisApi.find(
+        m => m.codigo === it.codigoMaterial
+      );
+
+      let situacao = statusItens[it.status] || it.status;
+      let acao = "—";
+
+      if (it.status === "DISPONIVEL" && !livre) {
+        situacao = "Indisponível";
       }
 
-      linhas.push([
-        escapar(it.patrimonio),
-        escapar(nomeDoMaterial(it.codigo)),
-        etiqueta(situacao, corDaSituacao(situacao)),   
-        escapar(comQuem(it.patrimonio)),               
+      if (it.status === "DISPONIVEL" && livre) {
+        acao = botaoAcao(
+          "Inativar",
+          "btn-outline-secondary",
+          "inativar-item",
+          it.id
+        );
+      }
+
+      if (it.status === "AVARIADO") {
+        acao = botaoAcao(
+          "Inativar",
+          "btn-outline-secondary",
+          "inativar-item",
+          it.id
+        );
+
+        if (material && material.ativo) {
+          acao += botaoAcao(
+            "Liberar",
+            "btn-outline-success",
+            "liberar-item",
+            it.id
+          );
+        }
+      }
+
+      return [
+        escapar(it.numeroPatrimonio),
+        escapar(it.nomeMaterial),
+        escapar(situacao),
         acao
-      ]);
-    }
-    montarTabelaGerenciar(tabelaGerItens, ["Patrimônio", "Material", "Situação", "Com quem", "Ações"], linhas); 
+      ];
+    });
+
+    montarTabelaGerenciar(
+      tabelaGerItens,
+      ["Patrimônio", "Material", "Situação", "Ações"],
+      linhas
+    );
   }
 
-  function salvarItem() {
+    async function atualizarConsultaItens() {
+    if (!usuarioLogado ||
+        usuarioLogado.perfil !== "estoque") return;
+
+    const usuario = usuarioLogado;
+    const versao = ++consultaItensVersao;
+
+    itensApi = [];
+    itensDisponiveisApi = [];
+    mostrarItens();
+
+    try {
+      const dados = await carregarItens();
+
+      if (usuario !== usuarioLogado ||
+          versao !== consultaItensVersao) return;
+
+      itensApi = dados.todos;
+      itensDisponiveisApi = dados.disponiveis;
+      itens.splice(0, itens.length, ...dados.todos.map(i => ({id:i.id, patrimonio:i.numeroPatrimonio, codigo:i.codigoMaterial, ativo:i.status === "DISPONIVEL"})));
+
+      mostrarItens();
+
+    } catch (erro) {
+      if (usuario !== usuarioLogado ||
+          versao !== consultaItensVersao) return;
+
+      console.error("Erro ao consultar itens:", erro);
+
+      mostrarAviso(
+        "Erro na consulta",
+        "Não foi possível carregar os itens."
+      );
+    }
+  }
+
+  async function salvarItem() {
+    if (!usuarioLogado ||
+        usuarioLogado.perfil !== "estoque" ||
+        salvandoItem) return;
+
     itemErro.textContent = "";
 
-    const codigo = itemMaterial.value;
+    const materialId = itemMaterial.value;
     const patrimonio = itemPatrimonio.value.trim();
 
-    if (codigo === "") {
-      itemErro.textContent = "Escolha um material (cadastre um na aba Materiais).";
+    const material = materiaisApi.find(
+      m => String(m.id) === materialId && m.ativo
+    );
+
+    if (!material) {
+      itemErro.textContent = "Escolha um material ativo.";
       return;
     }
-    if (patrimonio === "") {
+
+    if (!patrimonio) {
       itemErro.textContent = "Informe o número de patrimônio.";
       return;
     }
-    if (acharItem(patrimonio)) {
-      itemErro.textContent = "Esse patrimônio já está cadastrado.";
+
+    if (patrimonio.length > 80) {
+      itemErro.textContent =
+        "O patrimônio deve ter até 80 caracteres.";
       return;
     }
-    itens.push({ patrimonio: patrimonio, codigo: codigo, ativo: true });
-    itemPatrimonio.value = "";
-    atualizarTudo();
+
+    const usuario = usuarioLogado;
+    salvandoItem = true;
+
+    try {
+      await requisitarApi(
+        "/api/v1/materiais/" + materialId + "/itens",
+        "POST",
+        { numeroPatrimonio: patrimonio }
+      );
+
+      if (usuario !== usuarioLogado) return;
+
+      itemPatrimonio.value = "";
+
+      await atualizarConsultaMateriais();
+
+      if (usuario !== usuarioLogado) return;
+
+      await atualizarConsultaItens();
+
+    } catch (erro) {
+      if (usuario !== usuarioLogado) return;
+
+      itemErro.textContent =
+        erro.message === "HTTP 409"
+          ? "Esse patrimônio já está cadastrado."
+          : "Não foi possível cadastrar o item.";
+
+      console.error("Erro ao cadastrar item:", erro);
+
+        } finally {
+      salvandoItem = false;
+    }
   }
 
   if (tabelaGerItens) {
-    tabelaGerItens.addEventListener("click", function (e) {
-      if (e.target.getAttribute("data-acao") !== "ativar-item") return;
+    tabelaGerItens.addEventListener(
+      "click",
+      async function (e) {
 
-      const it = acharItem(e.target.getAttribute("data-id"));
-      if (!it) return;
+        if (!usuarioLogado ||
+            usuarioLogado.perfil !== "estoque" ||
+            salvandoItem) return;
 
-            it.ativo = !it.ativo;
-      it.motivo = it.ativo ? "" : "Inativo";
-      atualizarTudo();
-    });
+        const acao = e.target.getAttribute("data-acao");
+        const id = e.target.getAttribute("data-id");
+
+        if (!acao || !id) return;
+
+        const item = itensApi.find(
+          it => String(it.id) === id
+        );
+
+        if (!item) return;
+
+        let operacao;
+        let mensagem;
+
+        if (acao === "inativar-item") {
+          operacao = "inativacao";
+          mensagem = "Deseja inativar este item?";
+
+        } else if (acao === "liberar-item") {
+          operacao = "liberacao";
+          mensagem = "Deseja liberar este item avariado?";
+
+        } else {
+          return;
+        }
+
+        if (!window.confirm(mensagem)) return;
+
+        const usuario = usuarioLogado;
+        salvandoItem = true;
+
+        try {
+          await requisitarApi(
+            "/api/v1/itens/" + item.id + "/" + operacao,
+            "PATCH"
+          );
+
+          if (usuario !== usuarioLogado) return;
+
+          await atualizarConsultaMateriais();
+
+          if (usuario !== usuarioLogado) return;
+
+          await atualizarConsultaItens();
+
+        } catch (erro) {
+          if (usuario !== usuarioLogado) return;
+
+          console.error("Erro ao alterar item:", erro);
+
+          mostrarAviso(
+            "Erro na operação",
+            erro.message === "HTTP 409"
+              ? "A situação atual do item não permite essa operação."
+              : "Não foi possível alterar o item."
+          );
+
+        } finally {
+          salvandoItem = false;
+        }
+      }
+    );
   }
+
   document.querySelector("[data-action='salvar-item']").addEventListener("click", salvarItem);
 
-  // ABA EQUIPES
+  // ---------- ABA RECEBEDORES ----------
+  const recNome = document.getElementById("rec-nome");
+  const recMatricula = document.getElementById("rec-matricula");
+  const recPin = document.getElementById("rec-pin");
+  const recErro = document.getElementById("rec-erro");
+  const tabelaRecebedores = document.getElementById("tabela-recebedores");
+
+  function mostrarRecebedores() {
+  if (!tabelaRecebedores) return;
+
+  const podeGerenciar =
+    usuarioLogado?.perfil === "sistema";
+
+  const linhas = recebedoresApi
+    .filter(r => r.ativo)
+    .map(r => [
+      escapar(r.nome),
+      escapar(r.matricula),
+
+      podeGerenciar ? botaoAcao("Redefinir PIN", "btn-outline-primary", "redefinir-pin", r.id) +
+          botaoAcao("Inativar", "btn-outline-danger", "inativar-recebedor", r.id)
+        : "—"
+    ]);
+
+  montarTabelaGerenciar(
+    tabelaRecebedores,
+    ["Nome", "Matrícula", "Ações"],
+    linhas
+  );
+}
+
+async function atualizarConsultaRecebedores() {
+  if (!usuarioLogado ||
+      !["estoque", "operador", "sistema"].includes(usuarioLogado.perfil)) return;
+
+  const usuario = usuarioLogado;
+  const versao = ++consultaRecebedoresVersao;
+
+  recebedoresApi = [];
+  mostrarRecebedores();
+
+  try {
+    const dados = await carregarRecebedores();
+
+    if (usuario !== usuarioLogado ||
+        versao !== consultaRecebedoresVersao) return;
+
+    recebedoresApi = dados;
+    mostrarRecebedores();
+
+  } catch (erro) {
+    if (usuario !== usuarioLogado ||
+        versao !== consultaRecebedoresVersao) return;
+
+    console.error("Erro ao consultar recebedores:", erro);
+
+    mostrarAviso(
+      "Erro na consulta",
+      "Não foi possível carregar os recebedores."
+    );
+  }
+}
+
+  async function salvarRecebedor() {
+  if (!usuarioLogado ||
+      usuarioLogado.perfil !== "sistema" ||
+      salvandoRecebedor) return;
+
+  recErro.textContent = "";
+
+  const nome = recNome.value.trim();
+  const matricula = recMatricula.value.trim();
+  const pinInicial = recPin.value;
+
+  if (!nome || !matricula) {
+    recErro.textContent = "Preencha nome e matrícula.";
+    return;
+  }
+
+  if (nome.length > 120 || matricula.length > 40) {
+    recErro.textContent = "Limite de caracteres excedido.";
+    return;
+  }
+
+  if (!/^[0-9]{6}$/.test(pinInicial)) {
+    recErro.textContent = "O PIN deve conter seis dígitos.";
+    return;
+  }
+
+  const usuario = usuarioLogado;
+  salvandoRecebedor = true;
+  recPin.value = "";
+
+  try {await requisitarApi(
+      "/api/v1/recebedores",
+      "POST",
+      { nome, matricula, pinInicial }
+    );
+
+    if (usuario !== usuarioLogado) return;
+    recNome.value = "";
+    recMatricula.value = "";
+
+    await atualizarConsultaRecebedores();
+
+  } catch (erro) {
+    if (usuario !== usuarioLogado) return;
+
+    recErro.textContent =
+      erro.message === "HTTP 409"
+        ? "Essa matrícula já está cadastrada."
+        : "Não foi possível cadastrar o recebedor.";
+
+  } finally {
+    salvandoRecebedor = false;
+  }
+}
+
+  function redefinirPinRecebedor(recebedor) {
+  if (!usuarioLogado || usuarioLogado.perfil !== "estoque" || salvandoRecebedor) return;
+
+  const usuario = usuarioLogado;
+
+  const corpo = `
+    <p>Recebedor: <strong>${escapar(recebedor.nome)}</strong></p>
+    <p>Confirme a identidade do recebedor antes de continuar.</p>
+    <label for="novo-pin" class="form-label">
+      Novo PIN
+    </label><input id="novo-pin" type="password" class="form-control" placeholder="Digite seis dígitos" maxlength="6" autocomplete="new-password"><p id="novo-pin-erro"
+       class="text-danger small mt-2"></p>
+  `;
+
+  abrirModal("Redefinir PIN", corpo, [
+    {
+      texto: "Cancelar",
+      classe: "btn-outline-secondary"
+    },
+    {
+      texto: "Salvar novo PIN",
+      classe: "btn-primary",
+      manter: true,
+
+      aoClicar: async function () {
+        if (usuario !== usuarioLogado || usuarioLogado.perfil !== "estoque" || salvandoRecebedor) return;
+
+        const campo = document.getElementById("novo-pin");
+        const erroPin = document.getElementById("novo-pin-erro");
+        const novoPin = campo.value;
+
+        erroPin.textContent = "";
+
+        if (!/^[0-9]{6}$/.test(novoPin)) {
+          erroPin.textContent = "O PIN deve conter seis dígitos.";
+          return;
+        }
+
+        salvandoRecebedor = true;
+        campo.value = "";
+
+        try {
+          await requisitarApi(
+            "/api/v1/recebedores/" + recebedor.id + "/pin",
+            "PATCH",
+            { novoPin }
+          );
+
+          if (usuario !== usuarioLogado) return;
+
+          mostrarAviso(
+            "PIN redefinido",
+            "O PIN foi redefinido com sucesso."
+          );
+
+        } catch (erro) {
+          if (usuario !== usuarioLogado) return;
+
+          erroPin.textContent =
+            "Não foi possível redefinir o PIN.";
+
+        } finally {
+          salvandoRecebedor = false;
+        }
+      }
+    }
+  ]);
+
+  const campoPin = document.getElementById("novo-pin");
+
+  if (campoPin) {
+    modalEl.addEventListener("hidden.bs.modal", function () {
+      campoPin.value = "";
+    }, { once: true });
+  }
+}
+
+  if (tabelaRecebedores) {
+  tabelaRecebedores.addEventListener("click",
+    async function (e) {
+
+      if (!usuarioLogado || usuarioLogado.perfil !== "estoque" || salvandoRecebedor) return;
+
+      const acao = e.target.getAttribute("data-acao");
+      const id = e.target.getAttribute("data-id");
+
+      if (!acao || !id) return;
+
+      const recebedor = recebedoresApi.find(
+        r => String(r.id) === id
+      );
+
+      if (!recebedor || !recebedor.ativo) return;
+
+      if (acao === "redefinir-pin") {
+        redefinirPinRecebedor(recebedor);
+        return;
+      }
+
+      if (acao !== "inativar-recebedor") return;
+
+      const confirmou = window.confirm( "Deseja inativar o recebedor " +  recebedor.nome + "?");
+
+      if (!confirmou) return;
+
+      const usuario = usuarioLogado;
+      salvandoRecebedor = true;
+
+      try {
+        await requisitarApi(
+          "/api/v1/recebedores/" +
+          recebedor.id + "/inativacao",
+          "PATCH"
+        );
+
+        if (usuario !== usuarioLogado) return;
+
+        await atualizarConsultaRecebedores();
+
+      } catch (erro) {
+        if (usuario !== usuarioLogado) return;
+
+        mostrarAviso(
+          "Erro na inativação",
+          "Não foi possível inativar o recebedor.");
+
+      } finally {
+        salvandoRecebedor = false;
+      }
+    }
+  );
+}
+  document.querySelector("[data-action='salvar-recebedor']").addEventListener("click", salvarRecebedor);
+
+  // ---------- ABA EQUIPES ----------
   const eqNome = document.getElementById("eq-nome");
   const eqErro = document.getElementById("eq-erro");
   const tabelaEquipes = document.getElementById("tabela-equipes");
 
   function mostrarEquipes() {
-    if (!tabelaEquipes) return;
+  if (!tabelaEquipes) return;
 
-    const linhas = equipes.map(q => [
+  const linhas = equipesApi
+    .filter(q => q.ativo)
+    .map(q => [
       escapar(q.nome),
-      botaoAcao("Remover", "btn-outline-danger", "remover-equipe", q.nome)
+      botaoAcao(
+        "Inativar",
+        "btn-outline-danger",
+        "inativar-equipe",
+        q.id
+      )
     ]);
-    montarTabelaGerenciar(tabelaEquipes, ["Equipe", "Ações"], linhas);
+
+  montarTabelaGerenciar(
+    tabelaEquipes,
+    ["Equipe", "Ações"],
+    linhas
+  );
+}
+
+async function atualizarConsultaEquipes() {
+  if (!usuarioLogado ||
+      !["estoque", "operador"].includes(usuarioLogado.perfil)) return;
+
+  const usuario = usuarioLogado;
+  const versao = ++consultaEquipesVersao;
+
+  equipesApi = [];
+  mostrarEquipes();
+
+  try {
+    const dados = await carregarEquipes();
+
+    if (usuario !== usuarioLogado ||
+        versao !== consultaEquipesVersao) return;
+
+    equipesApi = dados;
+    mostrarEquipes();
+
+  } catch (erro) {
+    if (usuario !== usuarioLogado ||
+        versao !== consultaEquipesVersao) return;
+
+    console.error("Erro ao consultar equipes:", erro);
+
+    mostrarAviso(
+      "Erro na consulta",
+      "Não foi possível carregar as equipes."
+    );
+  }
+}
+
+  async function salvarEquipe() {
+  if (!usuarioLogado ||
+      usuarioLogado.perfil !== "estoque" ||
+      salvandoEquipe) return;
+
+  eqErro.textContent = "";
+
+  const nome = eqNome.value.trim();
+
+  if (!nome) {
+    eqErro.textContent = "Informe o nome da equipe.";
+    return;
   }
 
-  function salvarEquipe() {
-    eqErro.textContent = "";
+  if (nome.length > 120) {
+    eqErro.textContent =
+      "O nome deve ter até 120 caracteres.";
+    return;
+  }
 
-    const nome = eqNome.value.trim();
-    if (nome === "") {
-      eqErro.textContent = "Informe o nome da equipe.";
-      return;
-    }
-    if (equipes.some(q => q.nome.toLowerCase() === nome.toLowerCase())) {
-      eqErro.textContent = "Essa equipe já está cadastrada.";
-      return;
-    }
-    equipes.push({ nome: nome });
+  const usuario = usuarioLogado;
+  salvandoEquipe = true;
+
+  try {
+    await requisitarApi(
+      "/api/v1/equipes",
+      "POST",
+      { nome: nome }
+    );
+
+    if (usuario !== usuarioLogado) return;
+
     eqNome.value = "";
-    atualizarTudo();
+
+    await atualizarConsultaEquipes();
+
+  } catch (erro) {
+    if (usuario !== usuarioLogado) return;
+
+    eqErro.textContent =
+      erro.message === "HTTP 409"
+        ? "Essa equipe já está cadastrada."
+        : "Não foi possível cadastrar a equipe.";
+
+    console.error("Erro ao cadastrar equipe:", erro);
+
+  } finally {
+    salvandoEquipe = false;
   }
+}
 
   if (tabelaEquipes) {
-    tabelaEquipes.addEventListener("click", function (e) {
-      if (e.target.getAttribute("data-acao") !== "remover-equipe") return;
+  tabelaEquipes.addEventListener(
+    "click",
+    async function (e) {
 
-      const nome = e.target.getAttribute("data-id");
-      confirmarAcao("Remover equipe", "Remover a equipe " + nome + "? Empenhos antigos continuam com o nome dela.", function () {
-        const pos = equipes.findIndex(q => q.nome === nome);
-        if (pos >= 0) equipes.splice(pos, 1);
-        atualizarTudo();
-      });
-    });
-  }
+      if (!usuarioLogado ||
+          usuarioLogado.perfil !== "estoque" ||
+          salvandoEquipe) return;
+
+      const acao = e.target.getAttribute("data-acao");
+      const id = e.target.getAttribute("data-id");
+
+      if (acao !== "inativar-equipe" || !id) return;
+
+      const equipe = equipesApi.find(
+        q => String(q.id) === id
+      );
+
+      if (!equipe || !equipe.ativo) return;
+
+      const confirmou = window.confirm(
+        "Deseja inativar a equipe " + equipe.nome + "?"
+      );
+
+      if (!confirmou) return;
+
+      const usuario = usuarioLogado;
+      salvandoEquipe = true;
+
+      try {
+        await requisitarApi(
+          "/api/v1/equipes/" + equipe.id + "/inativacao",
+          "PATCH"
+        );
+
+        if (usuario !== usuarioLogado) return;
+
+        await atualizarConsultaEquipes();
+
+      } catch (erro) {
+        if (usuario !== usuarioLogado) return;
+
+        console.error("Erro ao inativar equipe:", erro);
+
+        mostrarAviso(
+          "Erro na inativação",
+          "Não foi possível inativar a equipe."
+        );
+
+      } finally {
+        salvandoEquipe = false;
+      }
+    }
+  );
+}
   document.querySelector("[data-action='salvar-equipe']").addEventListener("click", salvarEquipe);
 
-  // ABA EXTRAVIOS
+  // ---------- ABA EXTRAVIOS ----------
   const tabelaExtravios = document.getElementById("tabela-extravios");
 
   function mostrarExtravios() {
@@ -1557,8 +2316,8 @@ document.addEventListener("DOMContentLoaded", function () {
           escapar(e.equipe),
           escapar(i.material),
           escapar(i.patrimonio),
-          escapar(formatarDataHora(e.dataHora || e.dataConf || e.data)),
-          botaoAcao("Marcar extraviado", "btn-outline-danger", "marcar-extraviado", e.id + "|" + i.patrimonio)
+          escapar(formatarData(e.dataConf || e.data)),
+          botaoAcao("Marcar extraviado", "btn-outline-danger", "marcar-extraviado", e.id + "|" + i.id + "|" + i.patrimonio)
         ]);
       });
     });
@@ -1572,14 +2331,19 @@ document.addEventListener("DOMContentLoaded", function () {
 
       const partes = e.target.getAttribute("data-id").split("|");
       const emp = acharEmpenho(partes[0]);
-      const patrimonio = partes[1];
+      const itemEmpenhoId = partes[1];
+      const patrimonio = partes.slice(2).join("|");
       if (!emp) return;
 
       confirmarAcao("Marcar como extraviado",
         "Confirma que o item " + patrimonio + " foi extraviado? Ele ficará inativo.",
-        function () {
-          resolverItem(emp, patrimonio, "Extraviado");
-          atualizarTudo();
+        async function () {
+          try {
+            await requisitarApi("/api/v1/empenhos/" + emp.id + "/itens/" + itemEmpenhoId + "/extravio", "POST");
+            await atualizarMovimentacoes();
+          } catch (erroApi) {
+            mostrarAviso("Falha ao registrar", "Não foi possível registrar o extravio.");
+          }
         });
     });
   }
@@ -1589,27 +2353,61 @@ document.addEventListener("DOMContentLoaded", function () {
     mostrarMateriais();
     preencherSelectMateriais();
     mostrarItens();
+    mostrarRecebedores();
     mostrarEquipes();
     mostrarExtravios();
   }
 
-   // Tela usuarios só Adm ve do Sistema
-   const usrNome = document.getElementById("usr-nome");
+  async function carregarGerenciamento() {
+  if (!usuarioLogado || !["estoque", "sistema"].includes(usuarioLogado.perfil)) return;
+
+  const usuario = usuarioLogado;
+  atualizarGerenciar();
+
+  if (usuario.perfil === "sistema") {
+    await atualizarConsultaRecebedores();
+    return;
+  }
+
+  await atualizarConsultaMateriais();
+  if (usuario !== usuarioLogado) return;
+
+  await atualizarConsultaItens();
+  if (usuario !== usuarioLogado) return;
+
+  await atualizarConsultaEquipes();
+  if (usuario !== usuarioLogado) return;
+
+  await atualizarConsultaRecebedores();
+}
+
+  // =====================================================================
+  // TELA USUÁRIOS (só Adm do Sistema)
+  // =====================================================================
+  const usrNome = document.getElementById("usr-nome");
   const usrLogin = document.getElementById("usr-login");
   const usrSenha = document.getElementById("usr-senha");
   const usrPerfil = document.getElementById("usr-perfil");
+  const usrTurno = document.getElementById("usr-turno");
   const usrErro = document.getElementById("usr-erro");
   const tabelaUsuarios = document.getElementById("tabela-usuarios");
 
-  function mostrarUsuarios() {
+  async function mostrarUsuarios() {
     if (!tabelaUsuarios) return;
-
+    try {
+      const dados = await carregarUsuariosApi();
+      usuarios = dados.map(u => ({...u, login:u.matricula, perfil:converterPerfil(u.perfil)}));
+    } catch (erro) {
+      usrErro.textContent = "Não foi possível carregar as contas do servidor.";
+      return;
+    }
     const linhas = [];
     usuarios.forEach(u => {
       const ehVoce = usuarioLogado && u.login === usuarioLogado.login;
       const acao = ehVoce
         ? '<span class="text-body-secondary small">Você</span>'
-        : botaoAcao(u.ativo ? "Inativar" : "Reativar", "btn-outline-secondary", "ativar-usuario", u.login);
+        : (u.ativo ? botaoAcao("Inativar", "btn-outline-secondary", "inativar-usuario", u.id) : etiqueta("Inativo", "secondary")) +
+          botaoAcao("Redefinir senha", "btn-outline-primary", "redefinir-senha-usuario", u.id);
 
       linhas.push([
         escapar(u.nome),
@@ -1622,7 +2420,7 @@ document.addEventListener("DOMContentLoaded", function () {
     montarTabelaGerenciar(tabelaUsuarios, ["Nome", "Login", "Perfil", "Situação", "Ações"], linhas);
   }
 
-  function salvarUsuario() {
+  async function salvarUsuario() {
     usrErro.className = "small text-danger";
     usrErro.textContent = "";
 
@@ -1630,169 +2428,58 @@ document.addEventListener("DOMContentLoaded", function () {
     const login = usrLogin.value.trim();
     const senha = usrSenha.value.trim();
     const perfil = usrPerfil.value;
+    const turno = usrTurno.value.trim();
 
     if (nome === "" || login === "" || senha === "") {
       usrErro.textContent = "Preencha nome, login e senha.";
       return;
     }
-    if (senha.length < 4) {
-      usrErro.textContent = "A senha precisa ter pelo menos 4 caracteres.";
+    if (senha.length < 15) {
+      usrErro.textContent = "A senha precisa ter pelo menos 15 caracteres.";
       return;
     }
-    if (usuarios.some(u => u.login.toLowerCase() === login.toLowerCase())) {
-      usrErro.textContent = "Já existe um usuário com esse login.";
+    if (perfil === "operador" && !turno) {
+      usrErro.textContent = "Informe o turno do operador.";
       return;
     }
-
-    usuarios.push({ nome: nome, login: login, senha: senha, perfil: perfil, ativo: true });
-    gravarUsuarios();
-
-    usrNome.value = "";
-    usrLogin.value = "";
-    usrSenha.value = "";
-    usrPerfil.value = "operador";
-
-    usrErro.className = "small text-success";
-    usrErro.textContent = "Usuário cadastrado com sucesso.";
-    mostrarUsuarios();
+    try {
+      await requisitarApi("/api/v1/usuarios", "POST", {
+        nome, matricula:login, senhaInicial:senha,
+        perfil:perfil === "operador" ? "OPERADOR_ESTOQUE" : "ADMINISTRADOR_ESTOQUE",
+        setor:usuarioLogado.setor, turno:perfil === "operador" ? turno : null
+      });
+      usrNome.value = ""; usrLogin.value = ""; usrSenha.value = ""; usrTurno.value = ""; usrPerfil.value = "operador";
+      usrErro.className = "small text-success";
+      usrErro.textContent = "Usuário cadastrado com sucesso.";
+      await mostrarUsuarios();
+    } catch (erro) {
+      usrErro.textContent = erro.message === "HTTP 409" ? "Já existe uma conta com essa matrícula." : "Não foi possível cadastrar. Verifique os campos informados.";
+    }
   }
 
   if (tabelaUsuarios) {
     tabelaUsuarios.addEventListener("click", function (e) {
-      if (e.target.getAttribute("data-acao") !== "ativar-usuario") return;
-
-      const u = usuarios.find(x => x.login === e.target.getAttribute("data-id"));
-      if (!u || (usuarioLogado && u.login === usuarioLogado.login)) return;
-
-      u.ativo = !u.ativo;
-      gravarUsuarios();
-      mostrarUsuarios();
+      const acao = e.target.getAttribute("data-acao");
+      const u = usuarios.find(x => String(x.id) === e.target.getAttribute("data-id"));
+      if (!u) return;
+      if (acao === "inativar-usuario") {
+        requisitarApi("/api/v1/usuarios/" + u.id + "/inativacao", "PATCH").then(mostrarUsuarios).catch(() => mostrarAviso("Falha", "Não foi possível inativar a conta."));
+      }
+      if (acao === "redefinir-senha-usuario") {
+        const novaSenha = window.prompt("Digite a nova senha (mínimo 15 caracteres):");
+        if (!novaSenha) return;
+        if (novaSenha.length < 15) { mostrarAviso("Senha inválida", "A nova senha precisa ter pelo menos 15 caracteres."); return; }
+        requisitarApi("/api/v1/usuarios/" + u.id + "/senha", "PATCH", {novaSenha})
+          .then(() => mostrarAviso("Senha redefinida", "A senha da conta foi atualizada."))
+          .catch(() => mostrarAviso("Falha", "Não foi possível redefinir a senha."));
+      }
     });
   }
   document.querySelector("[data-action='salvar-usuario']").addEventListener("click", salvarUsuario);
 
-  // tela funcionário matrícula e PIN
-  const funcNome = document.getElementById("func-nome");
-  const funcMatricula = document.getElementById("func-matricula");
-  const funcPin = document.getElementById("func-pin");
-  const funcErro = document.getElementById("func-erro");
-  const tabelaFuncionarios = document.getElementById("tabela-funcionarios");
-
-  // pin de 4 a 6 números
-  function pinValido(pin) {
-    return /^\d{4,6}$/.test(pin);
-  }
-
-  // Os campos de PIN só aceitam números
-  [funcPin, empPin, devPin].forEach(campo => {
-    if (campo) {
-      campo.addEventListener("input", function () {
-        campo.value = campo.value.replace(/\D/g, "");
-      });
-    }
-  });
-
-  function mostrarFuncionarios() {
-    if (!tabelaFuncionarios) return;
-
-    const linhas = funcionarios.map(f => [
-      escapar(f.nome),
-      escapar(f.matricula),
-      f.ativo ? "Ativo" : "Inativo",
-      botaoAcao("Redefinir PIN", "btn-outline-primary", "redefinir-pin", f.matricula) +
-      botaoAcao(f.ativo ? "Inativar" : "Reativar", "btn-outline-secondary", "ativar-funcionario", f.matricula)
-    ]);
-    montarTabelaGerenciar(tabelaFuncionarios, ["Nome", "Matrícula", "Situação", "Ações"], linhas);
-  }
-
-  function salvarFuncionario() {
-    funcErro.className = "small text-danger";
-    funcErro.textContent = "";
-
-    const nome = funcNome.value.trim();
-    const matricula = funcMatricula.value.trim();
-    const pin = funcPin.value.trim();
-
-    if (nome === "" || matricula === "" || pin === "") {
-      funcErro.textContent = "Preencha nome, matrícula e PIN.";
-      return;
-    }
-    if (!pinValido(pin)) {
-      funcErro.textContent = "O PIN deve ter de 4 a 6 números.";
-      return;
-    }
-    if (funcionarios.some(f => f.matricula === matricula)) {
-      funcErro.textContent = "Essa matrícula já está cadastrada.";
-      return;
-    }
-
-    funcionarios.push({ nome: nome, matricula: matricula, pin: pin, ativo: true });
-    gravarLista(CH_FUNCIONARIOS, funcionarios);
-
-    funcNome.value = "";
-    funcMatricula.value = "";
-    funcPin.value = "";
-
-    funcErro.className = "small text-success";
-    funcErro.textContent = "Funcionário cadastrado com sucesso.";
-    mostrarFuncionarios();
-  }
-
-  function pedirNovoPin(f) {
-    const corpo =
-      '<label class="form-label" for="novo-pin">Novo PIN (4 a 6 números)</label>' +
-      '<input id="novo-pin" type="password" inputmode="numeric" maxlength="6" class="form-control" autocomplete="new-password">' +
-      '<p id="novo-pin-erro" class="text-danger small mt-2 mb-0"></p>';
-
-    abrirModal("Redefinir PIN de " + f.nome, corpo, [
-      { texto: "Cancelar", classe: "btn-outline-secondary" },
-      {
-        texto: "Salvar PIN",
-        classe: "btn-primary",
-        manter: true,
-        aoClicar: function () {
-          const pin = document.getElementById("novo-pin").value.trim();
-          if (!pinValido(pin)) {
-            document.getElementById("novo-pin-erro").textContent = "O PIN deve ter de 4 a 6 números.";
-            return;
-          }
-          f.pin = pin;
-          gravarLista(CH_FUNCIONARIOS, funcionarios);
-          fecharModal();
-          funcErro.className = "small text-success";
-          funcErro.textContent = "PIN de " + f.nome + " redefinido com sucesso.";
-        }
-      }
-    ]);
-
-    // Só aceita números no campo do modal
-    const campo = document.getElementById("novo-pin");
-    if (campo) {
-      campo.addEventListener("input", function () {
-        campo.value = campo.value.replace(/\D/g, "");
-      });
-    }
-  }
-
-  if (tabelaFuncionarios) {
-    tabelaFuncionarios.addEventListener("click", function (e) {
-      const acao = e.target.getAttribute("data-acao");
-      const f = funcionarios.find(x => x.matricula === e.target.getAttribute("data-id"));
-      if (!acao || !f) return;
-
-      if (acao === "ativar-funcionario") {
-        f.ativo = !f.ativo;
-        gravarLista(CH_FUNCIONARIOS, funcionarios);
-        mostrarFuncionarios();
-      }
-      if (acao === "redefinir-pin") {
-        pedirNovoPin(f);
-      }
-    });
-  }
-  document.querySelector("[data-action='salvar-funcionario']").addEventListener("click", salvarFuncionario);
-
+  // =====================================================================
   // MEU PERFIL
+  // =====================================================================
   const perfilNome = document.getElementById("perfil-nome");
   const perfilLogin = document.getElementById("perfil-login");
   const perfilCargo = document.getElementById("perfil-cargo");
@@ -1819,43 +2506,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function alterarSenha() {
-    const u = usuarioLogado;
-    if (!u) return;
-
-    // No modo servidor a senha fica no back-end; aqui ainda não há rota para trocá-la
-    if (USAR_SERVIDOR) {
-      mensagemPerfil("A troca de senha pelo servidor ainda não está disponível.", "warning");
-      return;
-    }
-
-    const atual = senhaAtual.value.trim();
-    const nova = senhaNova.value.trim();
-
-    perfilMsg.textContent = "";
-
-    if (atual === "" || nova === "") {
-      mensagemPerfil("Preencha a senha atual e a nova senha.", "danger");
-      return;
-    }
-    if (atual !== u.senha) {
-      mensagemPerfil("A senha atual está incorreta.", "danger");
-      return;
-    }
-    if (nova.length < 4) {
-      mensagemPerfil("A nova senha precisa ter pelo menos 4 caracteres.", "danger");
-      return;
-    }
-    if (nova === atual) {
-      mensagemPerfil("A nova senha deve ser diferente da atual.", "danger");
-      return;
-    }
-
-    u.senha = nova;
-    gravarUsuarios();
-
-    senhaAtual.value = "";
-    senhaNova.value = "";
-    mostrarAviso("Senha alterada", "Sua senha foi alterada com sucesso.");
+    mensagemPerfil("Peça ao administrador do sistema para redefinir sua senha.", "warning");
   }
 
   const botaoAlterarSenha = document.querySelector("[data-action='alterar-senha']");
@@ -1865,16 +2516,7 @@ document.addEventListener("DOMContentLoaded", function () {
     link.addEventListener("click", mostrarPerfil);
   });
 
+  // =====================================================================
   // INICIALIZAÇÃO
-
-  // cancela e libera os itens
-  empenhos.forEach(e => {
-    if (e.status === "Pendente") {
-      e.status = "Cancelado";
-      e.itens.forEach(i => (i.situacao = "Cancelado"));
-    }
-  });
-
-  atualizarTudo();
-
+  // =====================================================================
 });

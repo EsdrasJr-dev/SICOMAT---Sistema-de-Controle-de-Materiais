@@ -8,7 +8,6 @@ import br.com.sicomat.equipe.Equipe;
 import br.com.sicomat.equipe.Recebedor;
 import br.com.sicomat.seguranca.CodificadorSenha;
 import br.com.sicomat.usuario.OperadorEstoque;
-import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -18,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class EmpenhoTest {
 
     @Test
-    void permitePinComoExcecaoEDevolucaoParcialComRegistroDaCondicao() {
+    void confirmaPorPinEPermiteDevolucaoParcialComRegistroDaCondicao() {
         Estoque estoque = new Estoque("Geral");
         Material material = new Material("MAT-01", "Material de teste");
         estoque.adicionarMaterial(material);
@@ -27,16 +26,15 @@ class EmpenhoTest {
 
         OperadorEstoque operador = new OperadorEstoque(
                 "Operador", "op-01", CodificadorSenha.codificar("senha-operador-123"),
-                "Noite", estoque, null);
+                "Noite", estoque);
         Recebedor recebedor = new Recebedor(
                 "Recebedor", "rec-01", CodificadorSenha.codificar("1234"));
-        recebedor.registrarTemplateFacial(new byte[] {1}, LocalDateTime.now());
         Equipe equipe = new Equipe("Equipe A", "Geral");
 
         List<ItemMaterial> itens = estoque.listarItensDisponiveis();
         Empenho empenho = operador.iniciarEmpenho(recebedor, equipe, itens);
 
-        assertTrue(operador.confirmarComPin(empenho, "1234", "Leitor facial indisponível"));
+        assertTrue(operador.confirmarEmpenho(empenho, "1234", "Conferência do recebedor"));
         assertEquals(StatusEmpenho.ABERTO, empenho.getStatus());
         assertEquals(StatusItem.EMPENHADO, itens.get(0).getStatus());
 

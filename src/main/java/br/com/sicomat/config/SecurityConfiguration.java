@@ -36,6 +36,7 @@ public class SecurityConfiguration {
                 .requestCache(cache -> cache.disable())
                 .authenticationProvider(provider)
                 .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/css/**", "/js/**", "/favicon.ico").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/status").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/csrf").permitAll()
                         .anyRequest().authenticated())

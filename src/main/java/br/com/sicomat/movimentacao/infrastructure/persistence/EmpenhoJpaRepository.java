@@ -22,4 +22,6 @@ public interface EmpenhoJpaRepository extends JpaRepository<EmpenhoJpaEntity, Lo
 
     Page<EmpenhoJpaEntity> findAllBySetorAndStatusInOrderByDataHoraDesc(
             String setor, Collection<StatusEmpenho> status, Pageable pageable);
+
+    Page<EmpenhoJpaEntity> findAllBySetorOrderByDataHoraDesc(String setor, Pageable pageable);
 }

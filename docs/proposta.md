@@ -75,8 +75,8 @@ A substituição da conta única do administrador do sistema não é feita pela 
   - Descrição: autenticar usuários e separar as permissões do administrador do sistema, do administrador do estoque e do operador. O administrador do sistema é uma conta única criada na carga inicial, não pode ser inativada e cadastra os dois perfis de estoque. Após cinco falhas de autenticação em cinco minutos, a credencial fica bloqueada por cinco minutos e é liberada automaticamente.
   - Valor para usuário: limita cada ação à responsabilidade correspondente.
 
-- [ ] **Autenticação facial do recebedor** (regra do MVP)
-  - Descrição: exigir cadastro facial com consentimento e confirmação facial do recebedor. Se a facial não puder ser concluída, o PIN pode ser usado como exceção, com justificativa registrada.
+- [x] **Confirmação do recebimento por PIN**
+  - Descrição: confirmar a entrega com PIN do recebedor, armazenado como hash, e registrar justificativa. Reconhecimento facial e dados biométricos ficam fora do escopo do MVP.
   - Valor para usuário: confirma a entrega mantendo um procedimento alternativo rastreável.
 
 - [ ] **Cadastro de materiais e unidades físicas** (Administrador do estoque)
@@ -132,7 +132,7 @@ A substituição da conta única do administrador do sistema não é feita pela 
 
 ### 3. Requisitos Não-Funcionais
 - **Performance:** buscar resposta de até 2 segundos para as operações principais no ambiente de demonstração, sob condições de teste documentadas.
-- **Segurança:** exigir autenticação, armazenar senhas e PINs com hash e aplicar autorização por perfil. Após cinco falhas em cinco minutos, bloquear temporariamente a credencial por cinco minutos, com desbloqueio automático. A facial é a regra do MVP para autenticar o recebedor; o PIN é uma exceção justificada. O cadastro facial requer consentimento e armazena o template, não a foto original. Não incluir credenciais, dados pessoais reais ou identificadores operacionais no repositório público.
+- **Segurança:** exigir autenticação, armazenar senhas e PINs com hash e aplicar autorização por perfil. Após cinco falhas em cinco minutos, bloquear temporariamente a credencial por cinco minutos, com desbloqueio automático. O recebimento é confirmado por PIN e justificativa registrada. O MVP não coleta nem armazena dados biométricos. Não incluir credenciais, dados pessoais reais ou identificadores operacionais no repositório público.
 - **Rastreabilidade:** registrar autor, data e hora e os itens envolvidos em cada empenho, devolução e substituição.
 - **Usabilidade:** oferecer uma interface simples, com poucos passos para as operações frequentes do operador.
 - **Escalabilidade:** atender ao volume previsto para uma companhia, com dezenas de itens e múltiplos registros diários.
@@ -249,7 +249,7 @@ O operador do turno atual pode continuar, confirmar ou cancelar empenhos e regis
 
 ## 🔒 Considerações de Segurança
 
-- A autenticação será obrigatória, com senhas e PINs armazenados por meio de hash seguro; o acesso do recebedor exige cadastro facial consentido, com PIN como exceção justificada.
+- A autenticação será obrigatória, com senhas e PINs armazenados por meio de hash seguro; o recebimento exige confirmação por PIN e registro de justificativa.
 - A autorização será aplicada de acordo com os três perfis. O operador não poderá cadastrar, editar ou inativar materiais e unidades físicas.
 - As consultas ao banco serão parametrizadas e os dados recebidos serão validados.
 - O ambiente de produção usará HTTPS, caso o sistema seja hospedado publicamente.

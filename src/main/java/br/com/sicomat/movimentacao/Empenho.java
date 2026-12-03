@@ -4,7 +4,6 @@ import br.com.sicomat.estoque.Estoque;
 import br.com.sicomat.estoque.ItemMaterial;
 import br.com.sicomat.equipe.Equipe;
 import br.com.sicomat.equipe.Recebedor;
-import br.com.sicomat.seguranca.VerificadorFacial;
 import br.com.sicomat.usuario.AdministradorEstoque;
 import br.com.sicomat.usuario.OperadorEstoque;
 import java.time.LocalDateTime;
@@ -21,9 +20,7 @@ public class Empenho extends Movimentacao {
     private LocalDateTime confirmadoEm;
     private OperadorEstoque confirmadoPor;
     private OperadorEstoque canceladoPor;
-    private boolean confirmadoPorFace;
-    private double scoreFacial;
-    private String justificativaManual;
+    private String justificativaConfirmacao;
     private final Recebedor recebedor;
     private final Equipe equipe;
     private final List<ItemEmpenho> itens = new ArrayList<>();
@@ -35,9 +32,6 @@ public class Empenho extends Movimentacao {
         this.recebedor = Objects.requireNonNull(recebedor, "O recebedor é obrigatório.");
         this.equipe = Objects.requireNonNull(equipe, "A equipe é obrigatória.");
         if (!recebedor.isAtivo()) throw new IllegalArgumentException("O recebedor está inativo.");
-        if (!recebedor.possuiFaceCadastrada() || recebedor.getConsentimentoEm() == null) {
-            throw new IllegalArgumentException("O recebedor precisa ter cadastro facial válido e consentido antes do empenho.");
-        }
         if (itens == null || itens.isEmpty()) throw new IllegalArgumentException("O empenho precisa conter ao menos um item.");
         operador.validarItensParaEmpenho(itens);
 
@@ -63,9 +57,7 @@ public class Empenho extends Movimentacao {
     public synchronized LocalDateTime getConfirmadoEm() { return confirmadoEm; }
     public synchronized OperadorEstoque getConfirmadoPor() { return confirmadoPor; }
     public synchronized OperadorEstoque getCanceladoPor() { return canceladoPor; }
-    public synchronized boolean isConfirmadoPorFace() { return confirmadoPorFace; }
-    public synchronized double getScoreFacial() { return scoreFacial; }
-    public synchronized String getJustificativaManual() { return justificativaManual; }
+    public synchronized String getJustificativaConfirmacao() { return justificativaConfirmacao; }
     public Recebedor getRecebedor() { return recebedor; }
     public Equipe getEquipe() { return equipe; }
     public synchronized List<ItemEmpenho> getItens() { return Collections.unmodifiableList(new ArrayList<>(itens)); }
@@ -81,29 +73,7 @@ public class Empenho extends Movimentacao {
         registrado = true;
     }
 
-    /** Confirma após validar a imagem com o provedor biométrico configurado. */
-    public synchronized boolean confirmarComFace(OperadorEstoque operador, VerificadorFacial verificador, byte[] imagem) {
-        validarOperador(operador);
-        exigirPendente();
-        exigirRecebedorAtivo();
-        if (verificador == null) throw new IllegalStateException("O provedor de reconhecimento facial não está configurado.");
-        if (imagem == null || imagem.length == 0) throw new IllegalArgumentException("A imagem para confirmação facial é obrigatória.");
-        if (!recebedor.possuiFaceCadastrada() || recebedor.getConsentimentoEm() == null) {
-            throw new IllegalStateException("O recebedor não possui cadastro facial válido e consentido.");
-        }
-        double score = verificador.calcularScore(recebedor, imagem);
-        if (!Double.isFinite(score) || !verificador.aprovado(score)) return false;
-        confirmarItens();
-        confirmadoPorFace = true;
-        scoreFacial = score;
-        justificativaManual = null;
-        confirmadoEm = LocalDateTime.now();
-        confirmadoPor = operador;
-        status = StatusEmpenho.ABERTO;
-        return true;
-    }
-
-    /** PIN é a exceção quando a conferência facial não pode ser concluída e exige justificativa. */
+    /** Confirma o recebimento por PIN e registra a justificativa para auditoria. */
     public synchronized boolean confirmarComPin(OperadorEstoque operador, String pin, String justificativa) {
         validarOperador(operador);
         exigirPendente();
@@ -111,9 +81,7 @@ public class Empenho extends Movimentacao {
         if (justificativa == null || justificativa.isBlank()) throw new IllegalArgumentException("A justificativa é obrigatória.");
         if (!recebedor.verificarPin(pin)) return false;
         confirmarItens();
-        confirmadoPorFace = false;
-        scoreFacial = 0.0;
-        justificativaManual = justificativa.trim();
+        justificativaConfirmacao = justificativa.trim();
         confirmadoEm = LocalDateTime.now();
         confirmadoPor = operador;
         status = StatusEmpenho.ABERTO;

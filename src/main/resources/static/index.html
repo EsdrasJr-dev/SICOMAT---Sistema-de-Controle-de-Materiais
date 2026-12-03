@@ -9,78 +9,27 @@
 </head>
 <body class="bg-body-tertiary">
 
-<!-- LOGIN -->
-<div id="login" class="login-container">
-
-  <!-- Lado esquerdo: apresentação do sistema -->
-  <div class="login-apresentacao">
-    <h1 class="login-marca">
-    <svg width="48" height="48" viewBox="0 0 48 48"
-         fill="none" stroke="currentColor"
-         stroke-width="2.5" stroke-linejoin="round"
-         aria-hidden="true">
-        <path d="M5 14 L24 4 L43 14 L24 24 Z
-                 M5 14 V34 L24 44 L43 34 V14
-                 M24 24 V44 M14 9 L33 19"/>
-    </svg>
-    SICOMAT
-</h1>
-    <p>Sistema de Controle de Materiais</p>
-
-    <h2>Controle inteligente.<br>Gestão eficiente.</h2>
-
-    <p>
-      Organize e acompanhe seus materiais
-      em um só lugar.
-    </p>
-  </div>
-
-  <!-- Lado direito: formulário de acesso -->
-  <div class="login-acesso">
-    <div class="card login-card shadow-sm">
-      <div class="card-body p-4">
-
-        <h2 class="h3">Bem-vindo(a)!</h2>
-        <p class="text-body-secondary">
-          Acesse sua conta para continuar.
-        </p>
-
-        <div class="mb-3">
-          <label class="form-label" for="login-login">
-            Login
-          </label>
-          <input id="login-login"
-                 class="form-control"
-                 placeholder="Digite seu login"
-                 autocomplete="username">
-        </div>
-
-        <div class="mb-3">
-          <label class="form-label" for="login-senha">
-            Senha
-          </label>
-          <input id="login-senha"
-                 type="password"
-                 class="form-control"
-                 placeholder="Digite sua senha"
-                 autocomplete="current-password">
-        </div>
-
-        <p id="login-erro" class="text-danger small"></p>
-
-        <button class="btn btn-primary w-100"
-                data-action="entrar">
-          Entrar
-        </button>
-
+<!-- ================= LOGIN ================= -->
+<div id="login" class="container py-5" style="max-width: 400px">
+  <div class="card shadow-sm">
+    <div class="card-body p-4">
+      <h1 class="h3 text-center mb-0">SICOMAT</h1>
+      <p class="text-center text-body-secondary">Controle de Materiais</p>
+      <div class="mb-3">
+        <label class="form-label" for="login-login">Matrícula</label>
+        <input id="login-login" class="form-control" placeholder="Digite sua matrícula" autocomplete="username">
       </div>
+      <div class="mb-3">
+        <label class="form-label" for="login-senha">Senha</label>
+        <input id="login-senha" type="password" class="form-control" autocomplete="current-password">
+      </div>
+      <p id="login-erro" class="text-danger small"></p>
+      <button class="btn btn-primary w-100" data-action="entrar">Entrar</button>
     </div>
   </div>
-
 </div>
 
-
-<!-- SISTEMA -->
+<!-- ================= SISTEMA ================= -->
 <div id="app" hidden>
 
   <nav class="navbar navbar-expand-lg bg-body border-bottom">
@@ -99,7 +48,6 @@
           <li class="nav-item"><a href="#" class="nav-link" data-go="gerenciar">Gerenciar Materiais</a></li>
           <li class="nav-item"><a href="#" class="nav-link" data-go="perfil">Meu Perfil</a></li>
           <li class="nav-item" id="menu-usuarios" hidden><a href="#" class="nav-link" data-go="usuarios">Usuários</a></li>
-          <li class="nav-item" id="menu-funcionarios" hidden><a href="#" class="nav-link" data-go="funcionarios">Funcionários</a></li>
         </ul>
         <span class="navbar-text me-3 text-end"><strong id="usuario-nome"></strong> <small id="usuario-perfil"></small></span>
         <button class="btn btn-outline-secondary btn-sm" data-action="sair">Sair</button>
@@ -114,12 +62,11 @@
       <h2 class="h4">Bem-vindo(a), <span id="inicio-nome"></span></h2>
 
       <!-- Administrador do sistema só vê este aviso -->
-      <p id="inicio-aviso" class="text-body-secondary" hidden>Use o menu <strong>Usuários</strong> para gerenciar as contas de acesso e o menu <strong>Funcionários</strong> para cadastrar matrícula e PIN de quem retira material.</p>
+      <p id="inicio-aviso" class="text-body-secondary" hidden>Use o menu <strong>Usuários</strong> para gerenciar as contas de acesso.</p>
 
       <div id="painel">
         <p class="text-body-secondary">Painel de conferência do almoxarifado.</p>
-          <div id="inicio-alertas"></div>
-          <div class="row g-3 mb-4" id="inicio-resumo"></div>
+        <div class="row g-3 mb-4" id="inicio-resumo"></div>
         <div class="row g-2 mb-3">
           <div class="col-md-3">
             <select id="painel-visao" class="form-select">
@@ -137,10 +84,9 @@
     <!-- CONSULTAR MATERIAIS -->
     <section id="tela-consultar" class="tela" hidden>
       <h2 class="h4">Consultar Materiais</h2>
-      <div class="row g-2 mb-3">
-        <div class="col-md-6"><input id="busca-texto" class="form-control" placeholder="Buscar por nome, código ou patrimônio"></div>
-        <div class="col-md-3"><select id="busca-secao" class="form-select"></select></div>
-        <div class="col-md-3">
+      <div class="row g-2 mb-3 align-items-end">
+        <div class="col-md-8"><input id="busca-texto" class="form-control" placeholder="Buscar por nome ou patrimônio"></div>
+        <div class="col-md-4">
           <select id="busca-status" class="form-select">
             <option value="">Todos</option>
             <option value="disp">Com itens disponíveis</option>
@@ -150,10 +96,7 @@
         </div>
       </div>
       <div class="table-responsive"><table class="table table-hover align-middle" id="tabela-materiais"></table></div>
-      <div id="bloco-busca-itens" hidden>
-        <h3 class="h6 mt-4">Itens encontrados (onde está cada patrimônio)</h3>
-        <div class="table-responsive"><table class="table table-sm align-middle" id="tabela-busca-itens"></table></div>
-      </div>
+      <div id="bloco-busca-itens" hidden><h3 class="h6 mt-4">Itens encontrados</h3><div class="table-responsive"><table class="table table-sm align-middle" id="tabela-busca-itens"></table></div></div>
     </section>
 
     <!-- REGISTRAR MOVIMENTAÇÃO -->
@@ -162,12 +105,14 @@
       <div id="registrar-msg" class="mb-3"></div>
       <ul class="nav nav-tabs mb-3">
         <li class="nav-item"><button class="nav-link active" data-aba="reg-empenho">Novo empenho</button></li>
+        <li class="nav-item"><button class="nav-link" data-aba="reg-pendentes">Empenhos pendentes</button></li>
         <li class="nav-item"><button class="nav-link" data-aba="reg-devolucao">Devolução</button></li>
       </ul>
 
       <!-- Aba novo empenho -->
       <div id="reg-empenho" class="aba">
         <div class="row g-2 mb-3">
+          <div class="col-md-4"><label class="form-label" for="emp-recebedor">Recebedor</label><select id="emp-recebedor" class="form-select"></select></div>
           <div class="col-md-4"><label class="form-label" for="emp-equipe">Equipe</label><select id="emp-equipe" class="form-select"></select></div>
         </div>
         <div class="row g-2 mb-2">
@@ -175,19 +120,14 @@
           <div class="col-md-4 d-flex align-items-end"><button class="btn btn-secondary w-100" data-action="add-item-empenho">Adicionar item</button></div>
         </div>
         <ul class="list-group mb-3" id="emp-lista"></ul>
-
-        <!-- Identificação do funcionário que está retirando o material -->
-        <div class="card mb-3" style="max-width: 520px">
-          <div class="card-body">
-            <h3 class="h6">Identificação do funcionário</h3>
-            <div class="row g-2">
-              <div class="col-md-6"><label class="form-label" for="emp-matricula">Matrícula</label><input id="emp-matricula" class="form-control" autocomplete="off"></div>
-              <div class="col-md-6"><label class="form-label" for="emp-pin">PIN</label><input id="emp-pin" type="password" inputmode="numeric" maxlength="6" class="form-control" autocomplete="new-password"></div>
-            </div>
-          </div>
-        </div>
         <p id="emp-erro" class="text-danger small"></p>
-        <button class="btn btn-primary" data-action="criar-empenho">Identificar e liberar material</button>
+        <button class="btn btn-primary" data-action="criar-empenho">Criar empenho</button>
+      </div>
+
+      <!-- Aba empenhos pendentes -->
+      <div id="reg-pendentes" class="aba" hidden>
+        <p class="text-body-secondary">Para confirmar, o recebedor informa matrícula e senha.</p>
+        <div class="table-responsive"><table class="table align-middle" id="tabela-pendentes"></table></div>
       </div>
 
       <!-- Aba devolução -->
@@ -195,19 +135,8 @@
         <label class="form-label" for="dev-empenho">Empenho com itens pendentes</label>
         <select id="dev-empenho" class="form-select mb-3"></select>
         <div id="dev-itens" class="mb-3"></div>
-
-        <!-- Identificação do funcionário que está devolvendo o material -->
-        <div class="card mb-3" style="max-width: 520px">
-          <div class="card-body">
-            <h3 class="h6">Identificação do funcionário</h3>
-            <div class="row g-2">
-              <div class="col-md-6"><label class="form-label" for="dev-matricula">Matrícula</label><input id="dev-matricula" class="form-control" autocomplete="off"></div>
-              <div class="col-md-6"><label class="form-label" for="dev-pin">PIN</label><input id="dev-pin" type="password" inputmode="numeric" maxlength="6" class="form-control" autocomplete="new-password"></div>
-            </div>
-          </div>
-        </div>
         <p id="dev-erro" class="text-danger small"></p>
-        <button class="btn btn-primary" data-action="registrar-devolucao">Identificar e registrar devolução</button>
+        <button class="btn btn-primary" data-action="registrar-devolucao">Registrar devolução</button>
       </div>
     </section>
 
@@ -228,24 +157,19 @@
         <div class="col-md-2"><button class="btn btn-outline-secondary w-100" data-action="limpar-historico">Limpar filtros</button></div>
       </div>
       <div class="table-responsive"><table class="table table-sm align-middle" id="tabela-historico"></table></div>
-      <div class="d-flex flex-wrap justify-content-between align-items-center">
-        <span id="hist-info" class="text-body-secondary small"></span>
-        <nav aria-label="Paginação do histórico"><ul class="pagination pagination-sm mb-0" id="hist-paginacao"></ul></nav>
-      </div>
+      <div class="d-flex flex-wrap justify-content-between align-items-center"><span id="hist-info" class="text-body-secondary small"></span><nav aria-label="Paginação do histórico"><ul class="pagination pagination-sm mb-0" id="hist-paginacao"></ul></nav></div>
     </section>
 
     <!-- RELATÓRIOS -->
     <section id="tela-relatorios" class="tela" hidden>
       <h2 class="h4">Relatórios</h2>
-     <div class="row g-2 mb-3 align-items-end">
+      <div class="row g-2 mb-3 align-items-end">
         <div class="col-md-4">
           <select id="rel-tipo" class="form-select">
-            <option value="abertos">Empenhos em aberto</option>
+            <option value="movimentacoes">Empenhos e devoluções</option>
             <option value="extraviados">Itens extraviados</option>
             <option value="avariados">Itens avariados</option>
             <option value="estoque">Estoque por material</option>
-            <!-- relatório de estoque baixo -->
-            <option value="baixo">Materiais com estoque baixo</option>
           </select>
         </div>
         <div class="col-md-2"><label class="form-label small mb-0" for="rel-de">De</label><input id="rel-de" type="date" class="form-control"></div>
@@ -259,36 +183,29 @@
       <div class="table-responsive"><table class="table table-sm" id="tabela-relatorio"></table></div>
     </section>
 
-    <!-- GERENCIAR MATERIAIS só administrador de estoque ve -->
+    <!-- GERENCIAR MATERIAIS (só administrador de estoque) -->
     <section id="tela-gerenciar" class="tela" hidden>
       <h2 class="h4">Gerenciar Materiais</h2>
       <ul class="nav nav-tabs mb-3">
-        <li class="nav-item"><button class="nav-link active" data-aba="ger-materiais">Materiais</button></li>
-        <li class="nav-item"><button class="nav-link" data-aba="ger-itens">Itens</button></li>
-        <li class="nav-item"><button class="nav-link" data-aba="ger-equipes">Equipes</button></li>
-        <li class="nav-item"><button class="nav-link" data-aba="ger-extravios">Extravios</button></li>
+        <li class="nav-item" data-perfis="estoque"><button class="nav-link active" data-aba="ger-materiais">Materiais</button></li>
+        <li class="nav-item" data-perfis="estoque"><button class="nav-link" data-aba="ger-itens">Itens</button></li>
+        <li class="nav-item" data-perfis="sistema"><button class="nav-link" data-aba="ger-recebedores">Recebedores</button></li>
+        <li class="nav-item" data-perfis="estoque"><button class="nav-link" data-aba="ger-equipes">Equipes</button></li>
+        <li class="nav-item" data-perfis="estoque"><button class="nav-link" data-aba="ger-extravios">Extravios</button></li>
       </ul>
 
       <!-- Aba materiais (cadastrar, editar, inativar) -->
       <div id="ger-materiais" class="aba">
-      <!-- campo Estoque mínimo e botão Cancelar edição -->
-        <div class="row g-2 mb-2">
-          <div class="col-md-2"><input id="mat-codigo" class="form-control" placeholder="Código"></div>
-          <div class="col-md-3"><input id="mat-nome" class="form-control" placeholder="Nome do material"></div>
-          <div class="col-md-3"><input id="mat-secao" class="form-control" placeholder="Seção (ex.: Comunicação)"></div>
-          <div class="col-md-2"><input id="mat-minimo" type="number" min="0" step="1" class="form-control" placeholder="Estoque mínimo"></div>
-          <div class="col-md-2 d-grid gap-2">
-            <button class="btn btn-primary" id="mat-salvar" data-action="salvar-material">Salvar material</button>
-            <button class="btn btn-outline-secondary" id="mat-cancelar" data-action="cancelar-edicao-material" hidden>Cancelar edição</button>
-          </div>
+        <div class="row g-2 mb-3">
+          <div class="col-md-6"><input id="mat-nome" class="form-control" placeholder="Nome do material" maxlength="120"></div>
+          <div class="col-md-3"><input id="mat-minimo" type="number" min="0" step="1" class="form-control" placeholder="Mínimo" aria-label="Quantidade mínima"></div>
+          <div class="col-md-3"><button class="btn btn-primary" data-action="salvar-material">Salvar material</button></div>
         </div>
-        <p id="mat-modo" class="small text-info mb-1" hidden></p>
         <p id="mat-erro" class="text-danger small"></p>
-        <p class="text-body-secondary small">Para editar, clique em Editar na tabela, mude os campos e salve de novo (o código não muda).</p>
         <div class="table-responsive"><table class="table table-sm align-middle" id="tabela-gerenciar-materiais"></table></div>
       </div>
 
-      <!-- Aba itens cadastrar com patrimônio, inativar, liberar -->
+      <!-- Aba itens (cadastrar com patrimônio, inativar, liberar) -->
       <div id="ger-itens" class="aba" hidden>
         <div class="row g-2 mb-3">
           <div class="col-md-4"><select id="item-material" class="form-select"></select></div>
@@ -297,6 +214,18 @@
         </div>
         <p id="item-erro" class="text-danger small"></p>
         <div class="table-responsive"><table class="table table-sm align-middle" id="tabela-gerenciar-itens"></table></div>
+      </div>
+
+      <!-- Aba recebedores (matrícula e PIN) -->
+      <div id="ger-recebedores" class="aba" hidden>
+        <div id="form-recebedor" class="row g-2 mb-3">
+          <div class="col-md-3"><input id="rec-nome" class="form-control" placeholder="Nome" maxlength="120"></div>
+          <div class="col-md-3"><input id="rec-matricula" class="form-control" placeholder="Matrícula" maxlength="40"></div>
+          <div class="col-md-3"><input id="rec-pin" type="password" class="form-control" placeholder="PIN de 6 dígitos" minlength="6" maxlength="6" pattern="[0-9]{6}" autocomplete="new-password"></div>
+          <div class="col-md-3"><button class="btn btn-primary" data-action="salvar-recebedor">Cadastrar recebedor</button></div>
+        </div>
+        <p id="rec-erro" class="text-danger small"></p>
+        <div class="table-responsive"><table class="table table-sm align-middle" id="tabela-recebedores"></table></div>
       </div>
 
       <!-- Aba equipes -->
@@ -317,64 +246,47 @@
     </section>
 
     <!-- MEU PERFIL -->
-      <section id="tela-perfil" class="tela" hidden><h2 class="h4">Meu Perfil</h2><div class="row g-3">
-        <!-- Dados do usuário -->
-        <div class="col-md-6"><div class="card p-4 h-100"><h3 class="h5 mb-3">Dados do usuário</h3>
-          <dl class="row mb-0"><dt class="col-4">Nome</dt><dd class="col-8" id="perfil-nome"></dd>
-            <dt class="col-4">Login</dt><dd class="col-8" id="perfil-login"></dd>
-            <dt class="col-4">Cargo</dt><dd class="col-8" id="perfil-cargo"></dd>
-          </dl>
-        </div>
-      </div>
-      <!-- Alteração de senha -->
-       <div class="col-md-6"><div class="card p-4 h-100"><h3 class="h5 mb-3">Alterar senha</h3>
-        <label class="form-label" for="senha-atual">Senha atual</label><input id="senha-atual" type="password" class="form-control mb-3" placeholder="Digite sua senha atual">
-        <label class="form-label" for="senha-nova">Nova senha</label><input id="senha-nova" type="password" class="form-control mb-3" placeholder="Digite sua nova senha">
+    <section id="tela-perfil" class="tela" hidden>
+      <h2 class="h4">Meu Perfil</h2>
+      <dl class="row" style="max-width: 500px">
+        <dt class="col-4">Nome</dt><dd class="col-8" id="perfil-nome"></dd>
+        <dt class="col-4">Login</dt><dd class="col-8" id="perfil-login"></dd>
+        <dt class="col-4">Cargo</dt><dd class="col-8" id="perfil-cargo"></dd>
+      </dl>
+      <h3 class="h5">Alterar senha</h3>
+      <div style="max-width: 320px">
+        <input id="senha-atual" type="password" class="form-control mb-2" placeholder="Senha atual">
+        <input id="senha-nova" type="password" class="form-control mb-2" placeholder="Nova senha">
         <p id="perfil-msg" class="small"></p>
         <button class="btn btn-primary" data-action="alterar-senha">Salvar nova senha</button>
-        </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-    <!-- USUÁRIOS só Adm do Sistema ve -->
+    <!-- USUÁRIOS (só Adm do Sistema) -->
     <section id="tela-usuarios" class="tela" hidden>
       <h2 class="h4">Usuários</h2>
-      <p class="text-body-secondary">Cadastre as contas que podem fazer login no sistema.</p>
+      <p class="text-body-secondary">Cadastre contas no mesmo setor da sua conta. Senhas devem ter pelo menos 15 caracteres.</p>
       <div class="row g-2 mb-3">
         <div class="col-md-3"><input id="usr-nome" class="form-control" placeholder="Nome completo"></div>
-        <div class="col-md-2"><input id="usr-login" class="form-control" placeholder="Login" autocomplete="off"></div>
-        <div class="col-md-2"><input id="usr-senha" type="password" class="form-control" placeholder="Senha" autocomplete="new-password"></div>
-        <div class="col-md-3">
+        <div class="col-md-2"><input id="usr-login" class="form-control" placeholder="Matrícula" autocomplete="off" maxlength="40"></div>
+        <div class="col-md-3"><input id="usr-senha" type="password" class="form-control" placeholder="Senha (mínimo 15 caracteres)" minlength="15" maxlength="128" autocomplete="new-password"></div>
+        <div class="col-md-2">
           <select id="usr-perfil" class="form-select">
             <option value="operador">Operador</option>
             <option value="estoque">Adm do Estoque</option>
           </select>
         </div>
+        <div class="col-md-2"><input id="usr-turno" class="form-control" placeholder="Turno do operador" maxlength="40"></div>
         <div class="col-md-2"><button class="btn btn-primary w-100" data-action="salvar-usuario">Cadastrar</button></div>
       </div>
       <p id="usr-erro" class="small"></p>
       <div class="table-responsive"><table class="table table-sm align-middle" id="tabela-usuarios"></table></div>
     </section>
 
-    <!-- FUNCIONÁRIOS só  Adm do Sistema ve) -->
-    <section id="tela-funcionarios" class="tela" hidden>
-      <h2 class="h4">Funcionários</h2>
-      <p class="text-body-secondary">Cadastre a matrícula e o PIN de quem retira material. O funcionário informa os dois ao registrar um empenho ou uma devolução.</p>
-      <div class="row g-2 mb-3">
-        <div class="col-md-4"><input id="func-nome" class="form-control" placeholder="Nome do funcionário"></div>
-        <div class="col-md-3"><input id="func-matricula" class="form-control" placeholder="Matrícula" autocomplete="off"></div>
-        <div class="col-md-3"><input id="func-pin" type="password" inputmode="numeric" maxlength="6" class="form-control" placeholder="PIN (4 a 6 números)" autocomplete="new-password"></div>
-        <div class="col-md-2"><button class="btn btn-primary w-100" data-action="salvar-funcionario">Cadastrar</button></div>
-      </div>
-      <p id="func-erro" class="small"></p>
-      <div class="table-responsive"><table class="table table-sm align-middle" id="tabela-funcionarios"></table></div>
-    </section>
-
   </main>
 </div>
 
-<!-- Janela para mensagens -->
+<!-- Janela para mensagens, detalhes e confirmação do recebedor -->
 <div class="modal fade" id="modal" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered modal-lg">
     <div class="modal-content">

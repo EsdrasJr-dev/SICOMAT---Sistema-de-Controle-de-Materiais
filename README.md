@@ -37,7 +37,7 @@ A conta única do administrador do sistema não pode ser substituída pela aplic
 - Consulta de empenhos pendentes, abertos e do histórico de devoluções.
 - Histórico das movimentações para consulta e apoio a conferências e auditorias.
 
-O provedor de verificação facial ainda não foi integrado. No backend atual, a confirmação do recebedor usa PIN; o sistema não coleta nem simula reconhecimento facial.
+Nesta versão, a confirmação do recebimento é feita por PIN e justificativa registrada. Reconhecimento facial e dados biométricos estão fora do escopo do MVP. O cadastro de recebedores é feito pelo administrador do sistema; o cadastro de materiais solicita apenas nome e quantidade mínima, sem código ou seção.
 
 ## 🌐 Possíveis aplicações em outros setores
 
@@ -48,7 +48,7 @@ Embora tenha surgido para atender ao serviço de dia da Polícia Militar, a prop
 | Área | Tecnologias |
 | --- | --- |
 | Backend | Java 21, Spring Boot 3.5.16, API REST, Spring Security, Spring Data JPA e Flyway |
-| Interface | A interface Thymeleaf + Bootstrap permanece planejada; o backend expõe API REST |
+| Interface | Aplicação web estática servida pelo Spring Boot, integrada à API REST |
 | Banco de dados | PostgreSQL 17 |
 
 A arquitetura está descrita em [docs/arquitetura.md](docs/arquitetura.md). As rotas, formatos de requisição e regras para integração do frontend estão em [docs/api.md](docs/api.md); a revisão de segurança está em [docs/seguranca-backend.md](docs/seguranca-backend.md).
@@ -84,4 +84,4 @@ Para executar os testes automatizados: `.\mvnw.cmd test`.
 
 ## 📊 Status do projeto
 
-🟡 **Backend Spring Boot em implementação** — a API REST, autenticação, inventário, equipes, recebedores, empenhos e devoluções estão implementados. A interface frontend e o provedor de verificação facial continuam planejados.
+🟡 **Aplicação em implementação** — a API REST e a interface web cobrem autenticação, inventário, equipes, recebedores, empenhos e devoluções. A confirmação do recebimento é feita por PIN com justificativa; não há coleta ou validação biométrica.

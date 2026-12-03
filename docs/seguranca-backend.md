@@ -16,7 +16,7 @@ Esta revisão cobre as rotas REST, autenticação, autorização, entrada de dad
 | Atribuição indevida de propriedades | A API recebe DTOs específicos em vez de entidades JPA; setor, perfil e situação do item não são aceitos como autoridade do cliente. As respostas não incluem hash de senha nem de PIN. |
 | Entrada e consumo de recursos | Validações de campos, lotes de até 50 itens, páginas de até 100 resultados, cabeçalhos HTTP limitados a 8 KB e pool de banco limitado. |
 | Configuração e vazamento de erros | Banco não possui credenciais padrão no arquivo principal; segredos vêm de variáveis de ambiente. Mensagens internas, erros de validação do servidor e stack traces não são expostos como resposta padrão. PostgreSQL no Compose publica a porta somente em `127.0.0.1`. |
-| Biometria | O provedor facial não foi integrado. A API não coleta, armazena nem afirma validar imagens faciais; a confirmação atual usa PIN e justificativa. |
+| Confirmação de recebimento | A confirmação usa PIN protegido por hash, com bloqueio por tentativas e justificativa registrada. Não há coleta nem armazenamento biométrico no MVP. |
 
 ## Limites e trabalho restante
 
@@ -26,7 +26,7 @@ Esta revisão cobre as rotas REST, autenticação, autorização, entrada de dad
 - As credenciais de banco e o administrador inicial precisam ser fornecidos por secret manager ou variáveis de ambiente protegidas em produção. `.env` é somente para desenvolvimento local e não deve ser versionado.
 - A política de senha exige no mínimo 15 caracteres nas rotas de criação e redefinição de conta. Os limites de frequência e de tamanho de requisição devem ser revistos quando a API for publicada atrás de gateway.
 - O teste de integração usa H2 e exercita autenticação, CSRF, CORS, isolamento por setor e o ciclo de empenho/devolução. Ele não substitui uma execução de implantação com PostgreSQL e as migrações Flyway antes de publicar uma versão.
-- Não existe trilha de auditoria inviolável nem provedor facial nesta etapa. As operações são persistidas no banco, mas a retenção, backup, acesso de administradores do banco e proteção contra alteração externa precisam ser definidas na implantação.
+- Não existe trilha de auditoria inviolável nesta etapa. As operações são persistidas no banco, mas a retenção, backup, acesso de administradores do banco e proteção contra alteração externa precisam ser definidas na implantação.
 
 ## Referências de segurança
 

@@ -16,7 +16,7 @@ Os modelos de domínio continuam separados das entidades JPA. As entidades ficam
 - estoque: materiais, itens físicos e disponibilidade.
 - movimentacao: empenhos pendentes e confirmados, devoluções parciais, cancelamentos, extravios e histórico.
 - equipe: equipe e recebedor.
-- seguranca: hash de senha/PIN, bloqueio de tentativas e contrato do verificador facial.
+- seguranca: hash de senha/PIN, bloqueio de tentativas e confirmação do recebimento por PIN.
 
 Cada módulo separa api, application e infrastructure.persistence quando essa camada já está implementada.
 
@@ -41,4 +41,4 @@ Flyway cria o esquema PostgreSQL em src/main/resources/db/migration. O Hibernate
 
 ## Próximas integrações
 
-Não há telas frontend nesta etapa. VerificadorFacial permanece como contrato sem implementação de fornecedor: a aplicação não simula uma aprovação facial nem guarda dados biométricos. A confirmação por PIN com justificativa está disponível no backend enquanto a integração facial permanece futura. A implantação também precisa aplicar limites de tentativas por origem no gateway e armazenar os segredos fora do repositório.
+O MVP confirma o recebimento por PIN e registra uma justificativa para auditoria. Reconhecimento facial e armazenamento de dados biométricos estão fora do escopo desta versão. A implantação também precisa aplicar limites de tentativas por origem no gateway e armazenar os segredos fora do repositório.

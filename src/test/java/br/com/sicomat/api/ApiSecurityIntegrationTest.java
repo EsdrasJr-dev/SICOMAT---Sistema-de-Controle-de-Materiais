@@ -60,6 +60,16 @@ class ApiSecurityIntegrationTest {
     @Autowired private RecebedorJpaRepository recebedores;
 
     @Test
+    void disponibilizaPaginaDeLoginSemLiberarApiPrivada() throws Exception {
+        mvc.perform(get("/"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/js/sicomat.js"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/materiais"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void protegeRotasPrivadasEDevolve401SemDesafioBasic() throws Exception {
         mvc.perform(get("/api/v1/materiais"))
                 .andExpect(status().isUnauthorized())
@@ -90,21 +100,21 @@ class ApiSecurityIntegrationTest {
         mvc.perform(post("/api/v1/materiais")
                         .with(autenticacao(42L, PerfilUsuario.ADMINISTRADOR_ESTOQUE, SETOR))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"codigo\":\"HT-01\",\"nome\":\"Rádio HT\"}"))
+                        .content("{\"nome\":\"Rádio HT\"}"))
                 .andExpect(status().isForbidden());
 
         mvc.perform(post("/api/v1/materiais")
                         .with(autenticacao(42L, PerfilUsuario.OPERADOR_ESTOQUE, SETOR))
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"codigo\":\"HT-01\",\"nome\":\"Rádio HT\"}"))
+                        .content("{\"nome\":\"Rádio HT\"}"))
                 .andExpect(status().isForbidden());
 
         mvc.perform(post("/api/v1/materiais")
                         .with(autenticacao(42L, PerfilUsuario.ADMINISTRADOR_ESTOQUE, SETOR))
                         .with(csrf().useInvalidToken())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"codigo\":\"HT-02\",\"nome\":\"Rádio HT\"}"))
+                        .content("{\"nome\":\"Rádio HT\"}"))
                 .andExpect(status().isForbidden());
     }
 
@@ -139,9 +149,12 @@ class ApiSecurityIntegrationTest {
                         .with(autenticacao(42L, PerfilUsuario.ADMINISTRADOR_ESTOQUE, SETOR))
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"codigo\":\"HT-SCOPE\",\"nome\":\"Rádio HT\",\"setor\":\"UNIDADE-BETA\"}"))
+                        .content("{\"nome\":\"Rádio HT\",\"quantidadeMinima\":2,\"setor\":\"UNIDADE-BETA\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.setor").doesNotExist())
+                .andExpect(jsonPath("$.codigo").isNotEmpty())
+                .andExpect(jsonPath("$.secao").doesNotExist())
+                .andExpect(jsonPath("$.quantidadeMinima").value(2))
                 .andReturn();
         long id = objectMapper.readTree(materialResult.getResponse().getContentAsString()).get("id").asLong();
 
@@ -154,7 +167,7 @@ class ApiSecurityIntegrationTest {
                         .with(autenticacao(42L, PerfilUsuario.ADMINISTRADOR_ESTOQUE, SETOR))
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"codigo\":\"HT-SCOPE\",\"nome\":\"Alterado\",\"setor\":\"UNIDADE-BETA\"}"))
+                        .content("{\"nome\":\"Alterado\",\"setor\":\"UNIDADE-BETA\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Alterado"));
     }
@@ -189,7 +202,7 @@ class ApiSecurityIntegrationTest {
                         .with(autenticacao(42L, PerfilUsuario.ADMINISTRADOR_ESTOQUE, SETOR))
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"codigo\":\"HT-02\",\"nome\":\"Alterado\"}"))
+                        .content("{\"nome\":\"Alterado\"}"))
                 .andExpect(status().isNotFound());
     }
 
@@ -209,8 +222,15 @@ class ApiSecurityIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(equipeId));
 
-        MvcResult recebedorResult = mvc.perform(post("/api/v1/recebedores")
+        mvc.perform(post("/api/v1/recebedores")
                         .with(administrador).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Recebedor API\",\"matricula\":\"RC-API\",\"pinInicial\":\"548219\"}"))
+                .andExpect(status().isForbidden());
+
+        RequestPostProcessor administradorSistema = autenticacao(7L, PerfilUsuario.ADMINISTRADOR_SISTEMA, SETOR);
+        MvcResult recebedorResult = mvc.perform(post("/api/v1/recebedores")
+                        .with(administradorSistema).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"Recebedor API\",\"matricula\":\"RC-API\",\"pinInicial\":\"548219\"}"))
                 .andExpect(status().isCreated())
@@ -221,15 +241,20 @@ class ApiSecurityIntegrationTest {
                         .with(administrador).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"novoPin\":\"812947\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch("/api/v1/recebedores/{id}/pin", recebedorId)
+                        .with(administradorSistema).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"novoPin\":\"812947\"}"))
                 .andExpect(status().isNoContent());
-        mvc.perform(get("/api/v1/recebedores").with(administrador))
+        mvc.perform(get("/api/v1/recebedores").with(administradorSistema))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].pinHash").doesNotExist());
 
         MvcResult materialResult = mvc.perform(post("/api/v1/materiais")
                         .with(administrador).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"codigo\":\"HT-API\",\"nome\":\"Rádio HT\"}"))
+                        .content("{\"nome\":\"Rádio HT\"}"))
                 .andExpect(status().isCreated())
                 .andReturn();
         long materialId = objectMapper.readTree(materialResult.getResponse().getContentAsString()).get("id").asLong();
@@ -274,6 +299,14 @@ class ApiSecurityIntegrationTest {
         JsonNode empenhoCriado = objectMapper.readTree(criacao.getResponse().getContentAsString(StandardCharsets.UTF_8));
         long empenhoId = empenhoCriado.get("id").asLong();
         long itemEmpenhoId = empenhoCriado.get("itens").get(0).get("id").asLong();
+
+        mvc.perform(get("/api/v1/empenhos").with(operadorAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conteudo[0].id").value(empenhoId))
+                .andExpect(jsonPath("$.conteudo[0].itens[0].id").value(itemEmpenhoId));
+        mvc.perform(get("/api/v1/itens").with(operadorAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].numeroPatrimonio").value("PAT-HT-10"));
 
         mvc.perform(post("/api/v1/empenhos/{id}/confirmacao", empenhoId)
                         .with(operadorAuth)

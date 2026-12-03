@@ -2,7 +2,9 @@
 
 ## Endereço e autenticação
 
-O endereço base local é `http://localhost:8080/api/v1`. Rotas privadas usam HTTP Basic: o frontend envia `Authorization: Basic ...` com matrícula e senha em cada chamada. Não existe uma rota de login que emita token nesta versão.
+O endereço base local é `http://localhost:8080/api/v1`. Rotas privadas usam HTTP Basic: o frontend envia `Authorization: Basic ...` com matrícula e senha em cada chamada. Não existe uma rota de login que emita token nesta versão. O cadastro de recebedores é restrito ao administrador do sistema; administradores de estoque podem consultar e administrar PIN/inativação.
+
+O cadastro de material recebe nome e quantidade mínima. Um identificador interno é gerado automaticamente; código de negócio e seção não são exigidos pela API.
 
 Como chamadas de escrita usam proteção CSRF, primeiro obtenha um token:
 
@@ -42,8 +44,8 @@ Para uma chamada de escrita, inclua também `[csrf.headerName]: csrf.token` nos 
 
 ## Perfis
 
-- `ADMINISTRADOR_SISTEMA`: administra contas de acesso.
-- `ADMINISTRADOR_ESTOQUE`: administra materiais, itens, equipes e recebedores; consulta movimentações e registra extravios.
+- `ADMINISTRADOR_SISTEMA`: administra contas de acesso e cadastra recebedores.
+- `ADMINISTRADOR_ESTOQUE`: administra materiais, itens e equipes; consulta recebedores, redefine PINs e inativa recebedores; consulta movimentações e registra extravios.
 - `OPERADOR_ESTOQUE`: registra empenhos, confirma recebimentos e registra devoluções; consulta estoque e movimentações.
 
 As consultas e alterações de estoque e movimentação ficam limitadas ao setor do usuário autenticado.
@@ -65,18 +67,20 @@ As consultas e alterações de estoque e movimentação ficam limitadas ao setor
 | `PATCH /materiais/{id}/inativacao` | Administrador do estoque | Inativa material e itens disponíveis ou avariados sem reserva. |
 | `POST /materiais/{id}/itens` | Administrador do estoque | Cadastra uma unidade física identificada por patrimônio. |
 | `GET /itens/disponiveis` | Autenticado | Lista itens físicos disponíveis no setor. |
+| `GET /itens` | Autenticado | Lista itens do setor com situação atual para consulta e relatórios. |
 | `PATCH /itens/{id}/liberacao` | Administrador do estoque | Libera um item avariado após conferência. |
 | `PATCH /itens/{id}/inativacao` | Administrador do estoque | Inativa item disponível ou avariado. |
 | `GET /equipes` | Administrador ou operador do estoque | Lista equipes ativas do setor. |
 | `POST /equipes` | Administrador do estoque | Cadastra equipe. |
 | `PATCH /equipes/{id}/inativacao` | Administrador do estoque | Inativa equipe. |
-| `GET /recebedores` | Administrador ou operador do estoque | Lista recebedores ativos, sem incluir PIN. |
-| `POST /recebedores` | Administrador do estoque | Cadastra recebedor com PIN inicial. |
+| `GET /recebedores` | Administrador do sistema, administrador ou operador do estoque | Lista recebedores ativos, sem incluir PIN. |
+| `POST /recebedores` | Administrador do sistema | Cadastra recebedor com PIN inicial. |
 | `PATCH /recebedores/{id}/inativacao` | Administrador do estoque | Inativa recebedor. |
 | `PATCH /recebedores/{id}/pin` | Administrador do estoque | Redefine PIN do recebedor. |
 | `POST /empenhos` | Operador do estoque | Cria empenho pendente e reserva os itens selecionados. |
 | `GET /empenhos/pendentes` | Administrador ou operador do estoque | Lista empenhos aguardando confirmação. |
 | `GET /empenhos/abertos` | Administrador ou operador do estoque | Lista empenhos com itens aguardando devolução. |
+| `GET /empenhos` | Administrador ou operador do estoque | Lista empenhos do setor, inclusive encerrados, para histórico e relatórios. |
 | `GET /empenhos/{id}` | Administrador ou operador do estoque | Consulta empenho e itens associados. |
 | `POST /empenhos/{id}/confirmacao` | Operador do estoque | Confirma recebedor por PIN. |
 | `POST /empenhos/{id}/cancelamento` | Operador do estoque | Cancela empenho ainda pendente e libera as reservas. |
@@ -88,10 +92,10 @@ As listas de empenhos usam paginação. Parâmetros: `pagina` (começa em `0`) e
 
 ## Exemplos de requisição
 
-Cadastrar material:
+Cadastrar material (o mínimo pode ser zero para desativar alertas):
 
 ```json
-{ "codigo": "HT", "nome": "Rádio HT" }
+{ "nome": "Rádio HT", "quantidadeMinima": 5 }
 ```
 
 Cadastrar item físico:

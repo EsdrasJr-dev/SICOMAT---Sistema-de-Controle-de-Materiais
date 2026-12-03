@@ -128,6 +128,12 @@ public class MovimentacaoApplicationService {
     }
 
     @Transactional(readOnly = true)
+    public Page<EmpenhoResponse> listarTodos(UsuarioAutenticado usuario, int pagina, int tamanho) {
+        Pageable pageable = paginacao(pagina, tamanho);
+        return empenhos.findAllBySetorOrderByDataHoraDesc(usuario.setor(), pageable).map(this::resposta);
+    }
+
+    @Transactional(readOnly = true)
     public EmpenhoResponse buscar(UsuarioAutenticado usuario, long id) {
         EmpenhoJpaEntity empenho = empenhos.findByIdAndSetor(id, usuario.setor())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Empenho não encontrado neste setor."));
@@ -249,6 +255,13 @@ public class MovimentacaoApplicationService {
         empenhos.findByIdAndSetor(empenhoId, usuario.setor())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Empenho não encontrado neste setor."));
         return devolucoes.findAllByEmpenho_IdOrderByDataHoraAsc(empenhoId).stream()
+                .map(MovimentacaoApplicationService::resposta)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<DevolucaoResponse> listarDevolucoes(UsuarioAutenticado usuario) {
+        return devolucoes.findAllByEmpenho_SetorOrderByDataHoraDesc(usuario.setor()).stream()
                 .map(MovimentacaoApplicationService::resposta)
                 .toList();
     }
