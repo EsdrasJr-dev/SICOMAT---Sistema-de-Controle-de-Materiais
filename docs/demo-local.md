@@ -1,6 +1,6 @@
 # Preparar uma demonstração local
 
-O script `scripts/preparar-demo-local.ps1` cria dados fictícios pela API do SICOMAT, respeitando as permissões normais do sistema. Ele não apaga registros existentes e pode ser executado novamente para garantir que haja pelo menos dois itens disponíveis de cada material de demonstração.
+O script `scripts/preparar-demo-local.ps1` cria dados fictícios pela API do SICOMAT, respeitando as permissões normais do sistema. Ele não apaga registros existentes e pode ser executado novamente para garantir pelo menos dez itens disponíveis por tipo.
 
 ## Antes de executar
 
@@ -15,7 +15,7 @@ O script `scripts/preparar-demo-local.ps1` cria dados fictícios pela API do SIC
 
 4. Digite `DEMO` para confirmar e informe as credenciais atuais do Administrador do Sistema.
 
-O script cria, no setor da conta administradora, uma conta de Administrador do Estoque, uma conta de Operador do Estoque, um recebedor, uma equipe, dois materiais e pelo menos dois patrimônios disponíveis por material. Se já existirem contas com as matrículas de demonstração, elas precisam estar ativas, ter perfil e setor esperados e usar a senha demonstrativa; o script não troca senhas nem reativa contas.
+O script cria, no setor da conta administradora, as contas de demonstração, dez recebedores, os materiais HT, Tonfa, TPD, Impressora, Taser e Câmera, além de dez patrimônios disponíveis por tipo. Se HT, Tonfa ou uma equipe de pelotão já existirem, o script os reutiliza. Se já existirem contas com as matrículas de demonstração, elas precisam estar ativas, ter perfil e setor esperados e usar a senha demonstrativa; o script não troca senhas nem reativa contas.
 
 ## Credenciais fictícias
 
@@ -23,7 +23,7 @@ O script cria, no setor da conta administradora, uma conta de Administrador do E
 | --- | --- | --- |
 | Administrador do Estoque | `DEMO-ESTOQUE` | `SicomatDemo2026!` |
 | Operador do Estoque | `DEMO-OPERADOR` | `SicomatDemo2026!` |
-| Recebedor | `REC-DEMO-01` | PIN `482913` |
+| Recebedores | `REC-DEMO-01` a `REC-DEMO-10` | PIN `482913` para todos |
 
 Essas credenciais são públicas e devem ser usadas apenas em um banco local descartável. Não as use em rede, produção ou com dados reais.
 
@@ -31,7 +31,7 @@ Essas credenciais são públicas e devem ser usadas apenas em um banco local des
 
 1. Entre como `DEMO-ESTOQUE` e mostre os materiais, patrimônios e equipe.
 2. Saia e entre como `DEMO-OPERADOR`.
-3. Crie um empenho para Alex Silva (Demonstração), selecione a Equipe Alfa (Demonstração) e um item disponível.
+3. Crie um empenho para qualquer recebedor `REC-DEMO`, selecione um pelotão e um item disponível.
 4. Confirme o empenho com o PIN `482913` e uma justificativa curta.
 5. Registre a devolução do item e mostre o histórico ou o relatório.
 

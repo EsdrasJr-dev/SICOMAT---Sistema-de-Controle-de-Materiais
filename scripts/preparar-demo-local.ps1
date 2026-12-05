@@ -128,19 +128,38 @@ try {
 }
 
 $receivers = @(Invoke-SicomatApi -Path "/recebedores" -Credential $systemCredential)
-$receiver = $receivers | Where-Object { $_.matricula -eq "REC-DEMO-01" } | Select-Object -First 1
-if ($null -eq $receiver) {
-    $receiver = Invoke-SicomatApi -Path "/recebedores" -Credential $systemCredential -Method POST -Body @{
-        nome = "Alex Silva (Demonstração)"
-        matricula = "REC-DEMO-01"
-        pinInicial = $demoPin
+$demoReceivers = @(
+    @{ Name = "Alex Silva (Demonstração)"; Registration = "REC-DEMO-01" },
+    @{ Name = "Bruno Martins (Demonstração)"; Registration = "REC-DEMO-02" },
+    @{ Name = "Carla Nunes (Demonstração)"; Registration = "REC-DEMO-03" },
+    @{ Name = "Diego Oliveira (Demonstração)"; Registration = "REC-DEMO-04" },
+    @{ Name = "Fernanda Costa (Demonstração)"; Registration = "REC-DEMO-05" },
+    @{ Name = "Gustavo Lima (Demonstração)"; Registration = "REC-DEMO-06" },
+    @{ Name = "Helena Rocha (Demonstração)"; Registration = "REC-DEMO-07" },
+    @{ Name = "João Pedro (Demonstração)"; Registration = "REC-DEMO-08" },
+    @{ Name = "Larissa Alves (Demonstração)"; Registration = "REC-DEMO-09" },
+    @{ Name = "Patrícia Souza (Demonstração)"; Registration = "REC-DEMO-10" }
+)
+foreach ($demoReceiver in $demoReceivers) {
+    $receiver = $receivers | Where-Object { $_.matricula -eq $demoReceiver.Registration } | Select-Object -First 1
+    if ($null -eq $receiver) {
+        $receiver = Invoke-SicomatApi -Path "/recebedores" -Credential $systemCredential -Method POST -Body @{
+            nome = $demoReceiver.Name
+            matricula = $demoReceiver.Registration
+            pinInicial = $demoPin
+        }
+        $receivers += $receiver
     }
 }
 
 $materials = @(Invoke-SicomatApi -Path "/materiais" -Credential $stockAdminCredential)
 $demoMaterials = @(
-    @{ Name = "Rádio HT (Demonstração)"; Prefix = "RHT-DEMO" },
-    @{ Name = "Tonfa (Demonstração)"; Prefix = "TON-DEMO" }
+    @{ Name = "HT"; CreateName = "HT (Demonstração)"; Prefix = "HT-DEMO" },
+    @{ Name = "Tonfa"; CreateName = "Tonfa (Demonstração)"; Prefix = "TON-DEMO" },
+    @{ Name = "TPD (Demonstração)"; CreateName = "TPD (Demonstração)"; Prefix = "TPD-DEMO" },
+    @{ Name = "Impressora (Demonstração)"; CreateName = "Impressora (Demonstração)"; Prefix = "IMP-DEMO" },
+    @{ Name = "Taser (Demonstração)"; CreateName = "Taser (Demonstração)"; Prefix = "TAS-DEMO" },
+    @{ Name = "Câmera (Demonstração)"; CreateName = "Câmera (Demonstração)"; Prefix = "CAM-DEMO" }
 )
 
 $allItems = @(Invoke-SicomatApi -Path "/itens" -Credential $stockAdminCredential)
@@ -148,19 +167,25 @@ $availableItems = @(Invoke-SicomatApi -Path "/itens/disponiveis" -Credential $st
 
 foreach ($demoMaterial in $demoMaterials) {
     $material = $materials | Where-Object { $_.nome -eq $demoMaterial.Name } | Select-Object -First 1
+    if ($null -eq $material -and $demoMaterial.CreateName -ne $demoMaterial.Name) {
+        $material = $materials | Where-Object { $_.nome -eq $demoMaterial.CreateName } | Select-Object -First 1
+    }
     if ($null -eq $material) {
         $material = Invoke-SicomatApi -Path "/materiais" -Credential $stockAdminCredential -Method POST -Body @{
-            nome = $demoMaterial.Name
+            nome = $demoMaterial.CreateName
             quantidadeMinima = 0
         }
         $materials += $material
     }
 
     $availableForMaterial = @($availableItems | Where-Object { $_.nomeMaterial -eq $demoMaterial.Name })
+    if ($availableForMaterial.Count -eq 0 -and $demoMaterial.CreateName -ne $demoMaterial.Name) {
+        $availableForMaterial = @($availableItems | Where-Object { $_.nomeMaterial -eq $demoMaterial.CreateName })
+    }
     $nextNumber = 1
-    while ($availableForMaterial.Count -lt 2) {
+    while ($availableForMaterial.Count -lt 10) {
         if ($nextNumber -gt 99) {
-            throw "Não consegui preparar dois itens disponíveis para $($demoMaterial.Name)."
+            throw "Não consegui preparar dez itens disponíveis para $($demoMaterial.Name)."
         }
         $assetTag = "{0}-{1:D3}" -f $demoMaterial.Prefix, $nextNumber
         $existingItem = $allItems | Where-Object { $_.numeroPatrimonio -eq $assetTag } | Select-Object -First 1
@@ -175,12 +200,18 @@ foreach ($demoMaterial in $demoMaterials) {
             $availableItems += $newItem
         }
         $availableForMaterial = @($availableItems | Where-Object { $_.nomeMaterial -eq $demoMaterial.Name })
+        if ($availableForMaterial.Count -eq 0 -and $demoMaterial.CreateName -ne $demoMaterial.Name) {
+            $availableForMaterial = @($availableItems | Where-Object { $_.nomeMaterial -eq $demoMaterial.CreateName })
+        }
         $nextNumber++
     }
 }
 
 $teams = @(Invoke-SicomatApi -Path "/equipes" -Credential $stockAdminCredential)
-$team = $teams | Where-Object { $_.nome -eq "Equipe Alfa (Demonstração)" } | Select-Object -First 1
+$team = $teams | Where-Object { $_.nome -in @("1º Pelotão", "2º Pelotão", "3º Pelotão") } | Select-Object -First 1
+if ($null -eq $team) {
+    $team = $teams | Where-Object { $_.nome -eq "Equipe Alfa (Demonstração)" } | Select-Object -First 1
+}
 if ($null -eq $team) {
     $team = Invoke-SicomatApi -Path "/equipes" -Credential $stockAdminCredential -Method POST -Body @{
         nome = "Equipe Alfa (Demonstração)"
@@ -191,9 +222,10 @@ Write-Host ""
 Write-Host "Dados de demonstração preparados no setor '$($account.setor)':" -ForegroundColor Green
 Write-Host "  Administrador do estoque: DEMO-ESTOQUE / $demoPassword"
 Write-Host "  Operador do estoque:     DEMO-OPERADOR / $demoPassword"
-Write-Host "  Recebedor:               Alex Silva (Demonstração), matrícula REC-DEMO-01, PIN $demoPin"
-Write-Host "  Equipe:                  $($team.nome)"
-Write-Host "  Materiais:               Rádio HT e Tonfa, com pelo menos dois itens disponíveis de cada"
+Write-Host "  Recebedores:             10 fictícios (matrículas REC-DEMO-01 a REC-DEMO-10; PIN $demoPin)"
+Write-Host "  Equipe para o exemplo:   $($team.nome)"
+Write-Host "  Materiais:               HT, Tonfa, TPD, Impressora, Taser e Câmera"
+Write-Host "  Estoque demo:            10 patrimônios disponíveis por material"
 Write-Host ""
 Write-Host "Na gravação, entre como DEMO-OPERADOR, crie o empenho, confirme com o PIN e depois registre a devolução."
 Write-Host "Essas credenciais são públicas e servem somente para demonstrações locais; não use em rede ou produção."
