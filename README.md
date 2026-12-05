@@ -82,6 +82,8 @@ Na primeira inicialização, a aplicação cria a conta única de administrador 
 
 Para executar os testes automatizados: `.\mvnw.cmd test`.
 
+Para preparar cadastros fictícios para uma gravação local, siga [docs/demo-local.md](docs/demo-local.md). O script usa a API, não apaga registros e só aceita banco PostgreSQL em loopback.
+
 ## 📊 Status do projeto
 
 🟡 **Aplicação em implementação** — a API REST e a interface web cobrem autenticação, inventário, equipes, recebedores, empenhos e devoluções. A confirmação do recebimento é feita por PIN com justificativa; não há coleta ou validação biométrica.
