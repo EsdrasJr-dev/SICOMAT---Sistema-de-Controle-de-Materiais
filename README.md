@@ -57,7 +57,9 @@ A arquitetura está descrita em [docs/arquitetura.md](docs/arquitetura.md). As r
 
 O diagrama editável resume as classes de domínio, o fluxo de PIN e as regras de permissão aplicadas pela API.
 
-[Abrir arquivo editável no draw.io](docs/diagramas/SICOMAT_diagrama_de_classes%20.drawio)
+![Diagrama de classes do SICOMAT](docs/diagramas/SICOMAT_diagrama_de_classes.png)
+
+[Ver PNG em tamanho completo](docs/diagramas/SICOMAT_diagrama_de_classes.png) · [Abrir arquivo editável no draw.io](docs/diagramas/SICOMAT_diagrama_de_classes%20.drawio)
 
 ## 👥 Equipe
 
