@@ -1,14 +1,17 @@
 package br.com.sicomat.usuario;
 
+import br.com.sicomat.equipe.Recebedor;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 public class AdministradorSistema extends Usuario {
 
     private final String setor;
     private final List<Usuario> usuarios = new ArrayList<>();
+    private final List<Recebedor> recebedores = new ArrayList<>();
 
     public AdministradorSistema(String nome, String matricula, String senhaHash, String setor) {
         this(nome, matricula, senhaHash, setor, Collections.emptyList());
@@ -60,12 +63,48 @@ public class AdministradorSistema extends Usuario {
         return Collections.unmodifiableList(new ArrayList<>(usuarios));
     }
 
+    public synchronized void cadastrarRecebedor(Recebedor recebedor) {
+        exigirAdministradorAtivo();
+        Objects.requireNonNull(recebedor, "O recebedor é obrigatório.");
+        if (!recebedor.isAtivo()) throw new IllegalArgumentException("Não é possível cadastrar um recebedor inativo.");
+        if (recebedores.stream().anyMatch(atual -> atual.getMatricula().equalsIgnoreCase(recebedor.getMatricula()))) {
+            throw new IllegalArgumentException("Já existe recebedor com essa matrícula.");
+        }
+        recebedores.add(recebedor);
+    }
+
+    public synchronized List<Recebedor> listarRecebedores() {
+        exigirAdministradorAtivo();
+        return Collections.unmodifiableList(new ArrayList<>(recebedores));
+    }
+
+    public synchronized void inativarRecebedor(Recebedor recebedor) {
+        exigirAdministradorAtivo();
+        exigirRecebedorCadastrado(recebedor);
+        recebedor.inativar();
+    }
+
+    public synchronized void redefinirPin(Recebedor recebedor, String novoPin) {
+        exigirAdministradorAtivo();
+        exigirRecebedorCadastrado(recebedor);
+        if (novoPin == null || !novoPin.matches("\\d{6}")) {
+            throw new IllegalArgumentException("O PIN deve conter seis dígitos.");
+        }
+        recebedor.redefinirPin(novoPin);
+    }
+
     private void exigirAdministradorAtivo() {
         if (!isAtivo()) throw new IllegalStateException("A conta do administrador do sistema está inativa.");
     }
 
     private void exigirUsuarioCadastrado(Usuario usuario) {
         if (usuario == null || !usuarios.contains(usuario)) throw new IllegalArgumentException("O usuário não pertence a este cadastro.");
+    }
+
+    private void exigirRecebedorCadastrado(Recebedor recebedor) {
+        if (recebedor == null || !recebedores.contains(recebedor)) {
+            throw new IllegalArgumentException("O recebedor não pertence a este cadastro.");
+        }
     }
 
     @Override public String getPerfil() { return "ADMINISTRADOR_SISTEMA"; }

@@ -18,8 +18,8 @@ O SICOMAT tem como objetivo centralizar o cadastro dos materiais e o controle de
 
 | Perfil | Responsabilidades |
 | --- | --- |
-| Administrador do sistema | Conta única criada na carga inicial; cadastra administradores e operadores do estoque; não pode ser inativada. |
-| Administrador do estoque | Cadastra, edita e inativa materiais e itens físicos. |
+| Administrador do sistema | Conta única criada na carga inicial; cadastra administradores, operadores do estoque e recebedores; não pode ser inativada. |
+| Administrador do estoque | Cadastra, edita e inativa materiais, itens físicos e equipes. |
 | Operador do estoque | Registra empenhos, devoluções e trocas, e acompanha a situação dos itens. Não pode cadastrar, editar ou inativar materiais e itens. |
 
 A conta única do administrador do sistema não pode ser substituída pela aplicação. Se for necessário trocá-la, a alteração deve ser feita na carga inicial ou diretamente no banco de dados.
@@ -28,7 +28,7 @@ A conta única do administrador do sistema não pode ser substituída pela aplic
 
 - Cadastro, inativação e redefinição de senha de administradores e operadores do estoque pelo administrador do sistema.
 - Cadastro, edição e inativação de materiais e itens físicos pelo administrador do estoque.
-- Cadastro de equipes e recebedores do estoque pelo administrador do estoque.
+- Cadastro de equipes pelo administrador do estoque; cadastro, inativação e redefinição de PIN de recebedores pelo administrador do sistema.
 - Registro de empenho de itens para uma equipe pelo operador do estoque, com identificação dos responsáveis e da movimentação.
 - Confirmação do recebimento por PIN, com bloqueio temporário após tentativas inválidas e justificativa registrada.
 - Registro de devoluções totais ou parciais, inclusive quando ocorrem em horários diferentes.
@@ -55,9 +55,9 @@ A arquitetura está descrita em [docs/arquitetura.md](docs/arquitetura.md). As r
 
 ## 📐 Diagrama de classes
 
-[Ver o diagrama em tamanho original (JPG)](docs/diagramas/SICOMAT_diagrama_de_classes%20.jpg) · [Abrir arquivo editável (draw.io)](docs/diagramas/SICOMAT_diagrama_de_classes%20.drawio)
+O diagrama editável resume as classes de domínio, o fluxo de PIN e as regras de permissão aplicadas pela API.
 
-![Diagrama de classes do SICOMAT](docs/diagramas/SICOMAT_diagrama_de_classes%20.jpg)
+[Abrir arquivo editável no draw.io](docs/diagramas/SICOMAT_diagrama_de_classes%20.drawio)
 
 ## 👥 Equipe
 

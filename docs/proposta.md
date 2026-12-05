@@ -59,12 +59,12 @@ A comparação abaixo é preliminar e considera a adequação das alternativas a
 ## 💡 Solução Proposta
 
 ### 1. Descrição da Solução
-O SICOMAT é um sistema web que digitaliza o controle de materiais do serviço de dia, substituindo os registros em caderno por um histórico consultável. O modelo prevê três perfis: **Administrador do sistema**, uma conta única criada na carga inicial e que não pode ser inativada, responsável por cadastrar administradores e operadores do estoque; **Administrador do estoque**, que gerencia os materiais e as unidades físicas; e **Operador do estoque**, que registra empenhos, devoluções e trocas sem alterar o cadastro de itens. Cada movimentação registra a unidade física, a data e a hora, o operador que realizou a ação e a pessoa ou equipe que recebeu ou devolveu o material. Um painel mostra a situação dos itens e as pendências de devolução.
+O SICOMAT é um sistema web que digitaliza o controle de materiais do serviço de dia, substituindo os registros em caderno por um histórico consultável. O modelo prevê três perfis: **Administrador do sistema**, uma conta única criada na carga inicial e que não pode ser inativada, responsável por cadastrar administradores e operadores do estoque e administrar recebedores; **Administrador do estoque**, que gerencia materiais, unidades físicas e equipes; e **Operador do estoque**, que registra empenhos, devoluções e trocas sem alterar o cadastro de itens. Cada movimentação registra a unidade física, a data e a hora, o operador que realizou a ação e a pessoa ou equipe que recebeu ou devolveu o material. Um painel mostra a situação dos itens e as pendências de devolução.
 
 | Perfil | Responsabilidade principal |
 |---|---|
-| Administrador do sistema | Conta única criada na carga inicial; cadastrar administradores e operadores do estoque; não pode ser inativada. |
-| Administrador do estoque | Cadastrar, editar e inativar materiais e unidades físicas. |
+| Administrador do sistema | Conta única criada na carga inicial; cadastrar contas de acesso e recebedores; não pode ser inativada. |
+| Administrador do estoque | Cadastrar, editar e inativar materiais, unidades físicas e equipes. |
 | Operador do estoque | Registrar empenhos, devoluções e trocas; consultar a situação dos itens. |
 
 A substituição da conta única do administrador do sistema não é feita pela aplicação: deve ser realizada na carga inicial ou diretamente no banco de dados.
@@ -72,7 +72,7 @@ A substituição da conta única do administrador do sistema não é feita pela 
 ### 2. Funcionalidades Principais (MVP)
 
 - [ ] **Controle de acesso e perfis**
-  - Descrição: autenticar usuários e separar as permissões do administrador do sistema, do administrador do estoque e do operador. O administrador do sistema é uma conta única criada na carga inicial, não pode ser inativada e cadastra os dois perfis de estoque. Após cinco falhas de autenticação em cinco minutos, a credencial fica bloqueada por cinco minutos e é liberada automaticamente.
+  - Descrição: autenticar usuários e separar as permissões do administrador do sistema, do administrador do estoque e do operador. O administrador do sistema é uma conta única criada na carga inicial, não pode ser inativada e cadastra os dois perfis de estoque e os recebedores. Após cinco falhas de autenticação em cinco minutos, a credencial fica bloqueada por cinco minutos e é liberada automaticamente.
   - Valor para usuário: limita cada ação à responsabilidade correspondente.
 
 - [x] **Confirmação do recebimento por PIN**
@@ -221,6 +221,7 @@ A substituição da conta única do administrador do sistema não é feita pela 
 **Administrador do sistema:**
 1. Login no sistema
 2. Cadastra administradores e operadores do estoque
+3. Cadastra e administra recebedores
 
 **Administrador do estoque:**
 1. Login no sistema

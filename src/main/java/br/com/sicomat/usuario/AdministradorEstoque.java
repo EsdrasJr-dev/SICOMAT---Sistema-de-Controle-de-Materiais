@@ -3,20 +3,14 @@ package br.com.sicomat.usuario;
 import br.com.sicomat.estoque.Estoque;
 import br.com.sicomat.estoque.ItemMaterial;
 import br.com.sicomat.estoque.Material;
-import br.com.sicomat.equipe.Recebedor;
 import br.com.sicomat.movimentacao.Empenho;
 import br.com.sicomat.movimentacao.ItemEmpenho;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 import java.util.Objects;
 
 public class AdministradorEstoque extends Usuario {
 
     private final String setor;
     private final Estoque estoque;
-    private final List<Recebedor> recebedores = new ArrayList<>();
-
     public AdministradorEstoque(String nome, String matricula, String senhaHash, String setor) {
         this(nome, matricula, senhaHash, setor, new Estoque(setor));
     }
@@ -29,10 +23,6 @@ public class AdministradorEstoque extends Usuario {
 
     public String getSetor() { return setor; }
     public Estoque getEstoque() { return estoque; }
-    public synchronized List<Recebedor> listarRecebedores() {
-        return Collections.unmodifiableList(new ArrayList<>(recebedores));
-    }
-
     public void cadastrarMaterial(Material material) {
         exigirAtivo();
         estoque.adicionarMaterial(material);
@@ -57,16 +47,6 @@ public class AdministradorEstoque extends Usuario {
 
     public void inativarItem(ItemMaterial item) { exigirItemDoEstoque(item); item.inativar(); }
     public void liberarItem(ItemMaterial item) { exigirItemDoEstoque(item); item.liberar(); }
-
-    public synchronized void cadastrarRecebedor(Recebedor recebedor) {
-        exigirAtivo();
-        Objects.requireNonNull(recebedor, "O recebedor é obrigatório.");
-        if (!recebedor.isAtivo()) throw new IllegalArgumentException("Não é possível cadastrar um recebedor inativo.");
-        if (recebedores.stream().anyMatch(atual -> atual.getMatricula().equalsIgnoreCase(recebedor.getMatricula()))) {
-            throw new IllegalArgumentException("Já existe recebedor com essa matrícula.");
-        }
-        recebedores.add(recebedor);
-    }
 
     public void registrarExtravio(Empenho empenho, ItemEmpenho item) {
         exigirAtivo();

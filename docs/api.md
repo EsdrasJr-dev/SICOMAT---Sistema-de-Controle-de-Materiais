@@ -2,7 +2,7 @@
 
 ## Endereço e autenticação
 
-O endereço base local é `http://localhost:8080/api/v1`. Rotas privadas usam HTTP Basic: o frontend envia `Authorization: Basic ...` com matrícula e senha em cada chamada. Não existe uma rota de login que emita token nesta versão. O cadastro de recebedores é restrito ao administrador do sistema; administradores de estoque podem consultar e administrar PIN/inativação.
+O endereço base local é `http://localhost:8080/api/v1`. Rotas privadas usam HTTP Basic: o frontend envia `Authorization: Basic ...` com matrícula e senha em cada chamada. Não existe uma rota de login que emita token nesta versão. Cadastro, inativação e redefinição de PIN de recebedores são restritos ao administrador do sistema; os demais perfis podem apenas consultá-los.
 
 O cadastro de material recebe nome e quantidade mínima. Um identificador interno é gerado automaticamente; código de negócio e seção não são exigidos pela API.
 
@@ -45,7 +45,7 @@ Para uma chamada de escrita, inclua também `[csrf.headerName]: csrf.token` nos 
 ## Perfis
 
 - `ADMINISTRADOR_SISTEMA`: administra contas de acesso e cadastra recebedores.
-- `ADMINISTRADOR_ESTOQUE`: administra materiais, itens e equipes; consulta recebedores, redefine PINs e inativa recebedores; consulta movimentações e registra extravios.
+- `ADMINISTRADOR_ESTOQUE`: administra materiais, itens e equipes; consulta recebedores e movimentações; registra extravios.
 - `OPERADOR_ESTOQUE`: registra empenhos, confirma recebimentos e registra devoluções; consulta estoque e movimentações.
 
 As consultas e alterações de estoque e movimentação ficam limitadas ao setor do usuário autenticado.
@@ -75,8 +75,8 @@ As consultas e alterações de estoque e movimentação ficam limitadas ao setor
 | `PATCH /equipes/{id}/inativacao` | Administrador do estoque | Inativa equipe. |
 | `GET /recebedores` | Administrador do sistema, administrador ou operador do estoque | Lista recebedores ativos, sem incluir PIN. |
 | `POST /recebedores` | Administrador do sistema | Cadastra recebedor com PIN inicial. |
-| `PATCH /recebedores/{id}/inativacao` | Administrador do estoque | Inativa recebedor. |
-| `PATCH /recebedores/{id}/pin` | Administrador do estoque | Redefine PIN do recebedor. |
+| `PATCH /recebedores/{id}/inativacao` | Administrador do sistema | Inativa recebedor. |
+| `PATCH /recebedores/{id}/pin` | Administrador do sistema | Redefine PIN do recebedor. |
 | `POST /empenhos` | Operador do estoque | Cria empenho pendente e reserva os itens selecionados. |
 | `GET /empenhos/pendentes` | Administrador ou operador do estoque | Lista empenhos aguardando confirmação. |
 | `GET /empenhos/abertos` | Administrador ou operador do estoque | Lista empenhos com itens aguardando devolução. |
@@ -86,6 +86,7 @@ As consultas e alterações de estoque e movimentação ficam limitadas ao setor
 | `POST /empenhos/{id}/cancelamento` | Operador do estoque | Cancela empenho ainda pendente e libera as reservas. |
 | `POST /empenhos/{id}/devolucoes` | Operador do estoque | Registra devolução total ou parcial. |
 | `GET /empenhos/{id}/devolucoes` | Administrador ou operador do estoque | Lista devoluções registradas. |
+| `GET /empenhos/devolucoes` | Administrador ou operador do estoque | Lista as devoluções do setor, da mais recente para a mais antiga, para histórico e relatórios. |
 | `POST /empenhos/{id}/itens/{itemEmpenhoId}/extravio` | Administrador do estoque | Registra extravio de item ainda empenhado. |
 
 As listas de empenhos usam paginação. Parâmetros: `pagina` (começa em `0`) e `tamanho` (de `1` a `100`; padrão `20`). A resposta contém `conteudo`, `pagina`, `tamanho`, `totalElementos`, `totalPaginas` e `ultima`.
