@@ -8,7 +8,7 @@ Aplicação para registrar e acompanhar materiais e itens físicos sob responsab
 
 Confira a apresentação do SICOMAT, com uma demonstração prática das principais funcionalidades do sistema e de como ele propõe substituir o controle manual de materiais em cadernos por uma solução digital.
 
-[Assistir ao vídeo de apresentação](https://drive.google.com/file/d/1QK2WGEE8kYhUCZvIYGh6bdxCnScOJVZV/view?usp=sharing)
+[Assistir ao vídeo de apresentação](https://drive.google.com/file/d/10aQZWLXIyuRVaBV9LINMcf6ZA218GHfb/view?usp=sharing)
 
 ## 💡 Motivação e problema
 
