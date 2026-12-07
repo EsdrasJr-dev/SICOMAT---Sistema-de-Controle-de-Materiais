@@ -3,6 +3,11 @@
 ### Sistema de Controle de Materiais
 
 Aplicação para registrar e acompanhar materiais e itens físicos sob responsabilidade de equipes durante um serviço.
+##Vídeo de apresentação
+
+Confira a apresentação do SICOMAT, com uma demonstração prática das principais funcionalidades do sistema e de como ele propõe substituir o controle manual de materiais em cadernos por uma solução digital.
+
+[Assistir ao vídeo de apresentação](https://drive.google.com/file/d/1QK2WGEE8kYhUCZvIYGh6bdxCnScOJVZV/view?usp=sharing)
 
 ## 💡 Motivação e problema
 
